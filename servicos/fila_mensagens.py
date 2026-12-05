@@ -579,7 +579,7 @@ def _check_anti_spam_and_sleep(envio_id: int, numero: str, meta: Dict[str, Any])
         return False, "anti_spam_indisponivel"
 
     is_reply = meta.get("is_reply", False)
-    is_manual = meta.get("tipo") == "manual"  # ← NOVO: detectar envio manual (boas-vindas)
+    is_manual = meta.get("tipo") == "manual" and meta.get("origem") != "boas_vindas_massa"
     
     # ✅ Passa is_manual para o controller anti-spam
     can_send, reason = _anti_spam.can_send_now(is_reply=is_reply, is_manual=is_manual)
@@ -777,7 +777,7 @@ def _processar_fila_worker():
             # ✅ BYPASS: Manuais (boas-vindas) NÃO passam por validação de consentimento
             is_reply = meta.get("is_reply", False)
             tipo_envio = meta.get("tipo", "bot")
-            is_manual = tipo_envio == "manual"
+            is_manual = tipo_envio == "manual" and meta.get("origem") != "boas_vindas_massa"
             
             # ✅ Manuais ignoram consentimento, mas proativos validam
             if not is_manual and not is_reply and tipo_envio in ("campanha", "proativo", "bot"):
