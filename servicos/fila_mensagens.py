@@ -476,12 +476,15 @@ def _db_claim_batch(limit: int) -> List[Dict[str, Any]]:
                 FROM fila_envios
                 WHERE status = 'pendente'
                 AND (scheduled_for IS NULL OR scheduled_for <= NOW())
-                AND (%s = 0 OR COALESCE(meta_json, '') NOT LIKE %s)
+                AND (%s = 0 OR (
+                    COALESCE(JSON_UNQUOTE(JSON_EXTRACT(meta_json, '$.origem')), '') <> 'boas_vindas_massa'
+                    AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(meta_json, '$.tipo')), 'bot') NOT IN ('campanha', 'proativo')
+                ))
                 ORDER BY created_at ASC
                 LIMIT %s
                 FOR UPDATE
             """, (int(os.getenv("ZAPI_LICENSE_MODE", "production").strip().lower() == "trial"),
-                  '%"boas_vindas_massa"%', limit))
+                  limit))
             rows = cur.fetchall() or []
             if not rows:
                 conn.commit()
