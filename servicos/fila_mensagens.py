@@ -579,7 +579,7 @@ def _check_anti_spam_and_sleep(envio_id: int, numero: str, meta: Dict[str, Any])
         return False, "anti_spam_indisponivel"
 
     is_reply = meta.get("is_reply", False)
-    is_manual = meta.get("tipo") == "manual"  # ← NOVO: detectar envio manual (boas-vindas)
+    is_manual = meta.get("tipo") == "manual" and meta.get("origem") != "boas_vindas_massa"
     
     # ✅ Passa is_manual para o controller anti-spam
     can_send, reason = _anti_spam.can_send_now(is_reply=is_reply, is_manual=is_manual)
@@ -590,6 +590,9 @@ def _check_anti_spam_and_sleep(envio_id: int, numero: str, meta: Dict[str, Any])
             _, next_time_iso = reason.split(":", 1)
             try:
                 next_time = datetime.fromisoformat(next_time_iso)
+                if next_time.tzinfo is None:
+                    raise ValueError('Agendamento sem fuso horário')
+                next_time = next_time.astimezone(timezone.utc).replace(tzinfo=None)
                 if _db_reequeue_item(envio_id, next_time):
                     log.info(f"⏰ Re-agendado envio_id={envio_id} para {next_time} | motivo: {reason}")
                     return False, f"reequeued:{next_time}"
@@ -774,7 +777,7 @@ def _processar_fila_worker():
             # ✅ BYPASS: Manuais (boas-vindas) NÃO passam por validação de consentimento
             is_reply = meta.get("is_reply", False)
             tipo_envio = meta.get("tipo", "bot")
-            is_manual = tipo_envio == "manual"
+            is_manual = tipo_envio == "manual" and meta.get("origem") != "boas_vindas_massa"
             
             # ✅ Manuais ignoram consentimento, mas proativos validam
             if not is_manual and not is_reply and tipo_envio in ("campanha", "proativo", "bot"):
@@ -789,7 +792,7 @@ def _processar_fila_worker():
                 pode_enviar, motivo = _check_anti_spam_and_sleep(envio_id, numero, meta)
             except Exception:
                 log.exception("Falha de infraestrutura antes do envio | id=%s", envio_id)
-                _db_reequeue_item(envio_id, datetime.now() + timedelta(minutes=5))
+                _db_reequeue_item(envio_id, datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=5))
                 continue
             if not pode_enviar:
                 if motivo.startswith("reequeued:"):
@@ -799,9 +802,9 @@ def _processar_fila_worker():
                 if "Limite diário" in motivo:
                     # Suspende o item até a próxima janela diária.
                     # O worker revalida a cota antes de qualquer envio.
-                    reagendar = datetime.now() + timedelta(hours=24)
+                    reagendar = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=24)
                 else:
-                    reagendar = datetime.now() + timedelta(seconds=60)
+                    reagendar = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=60)
                 if not _db_reequeue_item(envio_id, reagendar):
                     log.error("Não foi possível reagendar envio_id=%s", envio_id)
                 continue
@@ -834,9 +837,9 @@ def _processar_fila_worker():
                         )
                         if not autorizado:
                             if "Limite diário" in motivo_atual:
-                                reagendar = datetime.now() + timedelta(hours=24)
+                                reagendar = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=24)
                             else:
-                                reagendar = datetime.now() + timedelta(seconds=60)
+                                reagendar = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=60)
                             if not _db_reequeue_item(envio_id, reagendar):
                                 log.error("Falha ao reagendar após revalidação: envio_id=%s", envio_id)
                             continue
@@ -867,7 +870,7 @@ def _processar_fila_worker():
                     # Resultado incerto: NÃO reenviar automaticamente. Mantém
                     # processando para reconciliação humana, evitando duplicidade.
                     log.critical("ENVIO_INCERTO: intervenção humana necessária | envio_id=%s", envio_id)
-                elif not _db_reequeue_item(envio_id, datetime.now() + timedelta(seconds=60)):
+                elif not _db_reequeue_item(envio_id, datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=60)):
                     log.error("Falha ao reagendar envio bloqueado | id=%s", envio_id)
                 continue
 

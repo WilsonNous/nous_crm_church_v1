@@ -26,3 +26,5 @@ jobs:
       - run: python -m compileall -q servicos routes
       - run: node --check static/script.js
       - run: python -m unittest discover -s tests -p test_queue_resilience.py -v
+
+      - run: python -m unittest discover -s tests -p test_queue_timezone.py -v
