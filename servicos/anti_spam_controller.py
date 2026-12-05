@@ -10,7 +10,7 @@ import os
 import time
 import random
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 TZ_BRASIL = ZoneInfo('America/Sao_Paulo')
@@ -265,7 +265,7 @@ class AntiSpamController:
         # ============================================================
 
         limits = self._fetch_limits()
-        now = datetime.now(TZ_BRASIL).replace(tzinfo=None)
+        now = datetime.now(TZ_BRASIL)
         current_hour = now.hour
 
         # 1. Verifica limite diário (APENAS PARA PROATIVOS)
@@ -285,22 +285,17 @@ class AntiSpamController:
                 else:
                     next_send = now.replace(hour=BUSINESS_START, minute=0, second=0, microsecond=0) + timedelta(days=1)
                 log.info(f"⏰ Fora do horário - re-agendando para {next_send}")
-                return False, f"reequeue:{next_send.isoformat()}"
+                return False, f"reequeue:{next_send.astimezone(timezone.utc).isoformat()}"
 
         # 3. Verifica batch (para proativos e manuais)
         if limits["messages_in_batch"] >= BATCH_SEND_LIMIT:
             if limits["last_batch_pause"]:
                 last_pause = limits["last_batch_pause"]
                 if isinstance(last_pause, str):
-                    last_pause_str = last_pause.replace("Z", "+00:00")
-                    if "+" in last_pause_str and last_pause_str.count("+") == 1:
-                        last_pause_str = last_pause_str.split("+")[0]
-                    try:
-                        last_pause = datetime.fromisoformat(last_pause_str)
-                    except ValueError:
-                        last_pause = datetime.strptime(last_pause_str[:19], "%Y-%m-%d %H:%M:%S")
-                
-                elapsed = (now - last_pause).total_seconds()
+                    last_pause = datetime.fromisoformat(last_pause.replace("Z", "+00:00"))
+                if last_pause.tzinfo is None:
+                    last_pause = last_pause.replace(tzinfo=timezone.utc)
+                elapsed = (now.astimezone(timezone.utc) - last_pause.astimezone(timezone.utc)).total_seconds()
                 pause_needed = self._get_batch_pause_duration(limits["slowdown_active"])
                 
                 if elapsed < pause_needed:
