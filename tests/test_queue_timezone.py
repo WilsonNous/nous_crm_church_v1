@@ -14,5 +14,5 @@ class QueueTimezone(unittest.TestCase):
     def test_persist_utc(self):
         with patch.object(fila, "_anti_spam") as controller, patch.object(fila, "_db_reequeue_item", return_value=True) as persist:
             controller.can_send_now.return_value = (False,"reequeue:2026-12-06T08:00:00-03:00")
-            fila._check_anti_spam_and_sleep(1, {})
+            fila._check_anti_spam_and_sleep(1, '5548999999999', {})
             persist.assert_called_once_with(1, datetime(2026,12,6,11))
