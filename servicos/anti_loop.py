@@ -61,3 +61,26 @@ def motivo_bloqueio(numero, texto):
     except Exception:
         logging.exception("Falha na verificação anti-loop")
         return "verificacao_indisponivel"
+
+
+def motivo_saida(numero, envio_id, mensagem):
+    """Evita novo fallback quando já existe envio recente ou anterior em curso."""
+    try:
+        with closing(get_db_connection()) as conn:
+            if not conn:
+                return "anti_loop_banco_indisponivel"
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT id FROM fila_envios
+                    WHERE numero = %s AND id <> %s AND mensagem = %s
+                    AND created_at >= NOW() - INTERVAL 5 MINUTE
+                    AND (status = 'enviado' OR
+                         (status IN ('pendente', 'processando') AND id < %s))
+                    LIMIT 1
+                """, (numero, envio_id, mensagem, envio_id))
+                if cur.fetchone():
+                    return "anti_loop_fallback_repetido"
+        return None
+    except Exception:
+        logging.exception("Falha na proteção de saída")
+        return "anti_loop_verificacao_indisponivel"
