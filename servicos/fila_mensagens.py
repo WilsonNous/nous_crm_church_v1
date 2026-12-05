@@ -411,6 +411,8 @@ def enfileirar_boas_vindas_com_limite(numero: str, mensagem: str, imagem_url=Non
     Retorna (resultado, motivo). A reserva é feita na mesma seção crítica da
     verificação, evitando duplicidade por cliques e workers simultâneos.
     """
+    if os.getenv("ZAPI_LICENSE_MODE", "production").strip().lower() == "trial":
+        return False, "licenca_trial"
     limite = int(os.getenv("FILA_MAX_PENDING", "500"))
     if limite <= 0:
         return False, "limite_invalido"
@@ -474,10 +476,15 @@ def _db_claim_batch(limit: int) -> List[Dict[str, Any]]:
                 FROM fila_envios
                 WHERE status = 'pendente'
                 AND (scheduled_for IS NULL OR scheduled_for <= NOW())
+                AND (%s = 0 OR (
+                    COALESCE(JSON_UNQUOTE(JSON_EXTRACT(meta_json, '$.origem')), '') <> 'boas_vindas_massa'
+                    AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(meta_json, '$.tipo')), 'bot') NOT IN ('campanha', 'proativo')
+                ))
                 ORDER BY created_at ASC
                 LIMIT %s
                 FOR UPDATE
-            """, (limit,))
+            """, (int(os.getenv("ZAPI_LICENSE_MODE", "production").strip().lower() == "trial"),
+                  limit))
             rows = cur.fetchall() or []
             if not rows:
                 conn.commit()
@@ -818,7 +825,10 @@ def _processar_fila_worker():
             # 📤 Lock distribuído: revalida a cota imediatamente antes da Z-API.
             # Inclui falhas na cota para impedir tentativas ilimitadas no dia.
             try:
-                with (nullcontext() if is_reply else _lock_envio_proativo()):
+                from servicos.anti_loop import lock_fallback
+                fallback = is_reply and tipo_envio == "bot" and "Ainda não tenho uma resposta pronta" in mensagem
+                with (lock_fallback(numero_envio) if fallback else
+                      nullcontext() if is_reply else _lock_envio_proativo()):
                     if not is_reply:
                         _anti_spam._cache_ts = 0  # invalida cache entre workers/processos
                         autorizado, motivo_atual = _anti_spam.can_send_now(
@@ -831,6 +841,13 @@ def _processar_fila_worker():
                                 reagendar = datetime.now() + timedelta(seconds=60)
                             if not _db_reequeue_item(envio_id, reagendar):
                                 log.error("Falha ao reagendar após revalidação: envio_id=%s", envio_id)
+                            continue
+                    # Última barreira para respostas genéricas repetidas.
+                    if is_reply and tipo_envio == "bot" and "Ainda não tenho uma resposta pronta" in mensagem:
+                        from servicos.anti_loop import motivo_saida
+                        motivo_loop = motivo_saida(numero_envio, envio_id, mensagem)
+                        if motivo_loop:
+                            _db_mark_fail_or_retry(envio_id, tentativas_atual + 1, 0, motivo_loop)
                             continue
                     try:
                         provider_attempted = True

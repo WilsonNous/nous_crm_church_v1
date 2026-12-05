@@ -34,6 +34,15 @@ def processar_mensagem(numero: str, texto_recebido: str, message_sid: str, acao_
     # Salva mensagem recebida
     salvar_conversa(numero_normalizado, texto_recebido, tipo="recebida", sid=message_sid, origem=origem)
 
+    # Proteção receptiva: não alimentar menus de atendimento externos.
+    # A mensagem já foi registrada para acompanhamento humano.
+    if is_webhook_reply:
+        from servicos.anti_loop import motivo_bloqueio
+        motivo = motivo_bloqueio(numero_normalizado, texto_recebido)
+        if motivo:
+            logging.warning("Anti-loop: resposta automática suspensa | motivo=%s", motivo)
+            return {"resposta": None, "estado_atual": "SUSPENSO", "proximo_estado": "SUSPENSO"}
+
     # Estado atual do visitante
     estado_str = obter_estado_atual_do_banco(numero_normalizado)
     estado_atual = EstadoVisitante[estado_str] if estado_str in EstadoVisitante.__members__ else EstadoVisitante.INICIO
