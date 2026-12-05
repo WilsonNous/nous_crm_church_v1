@@ -411,8 +411,6 @@ def enfileirar_boas_vindas_com_limite(numero: str, mensagem: str, imagem_url=Non
     Retorna (resultado, motivo). A reserva é feita na mesma seção crítica da
     verificação, evitando duplicidade por cliques e workers simultâneos.
     """
-    if os.getenv("ZAPI_LICENSE_MODE", "production").strip().lower() == "trial":
-        return False, "licenca_trial"
     limite = int(os.getenv("FILA_MAX_PENDING", "500"))
     if limite <= 0:
         return False, "limite_invalido"
@@ -476,15 +474,10 @@ def _db_claim_batch(limit: int) -> List[Dict[str, Any]]:
                 FROM fila_envios
                 WHERE status = 'pendente'
                 AND (scheduled_for IS NULL OR scheduled_for <= NOW())
-                AND (%s = 0 OR (
-                    COALESCE(JSON_UNQUOTE(JSON_EXTRACT(meta_json, '$.origem')), '') <> 'boas_vindas_massa'
-                    AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(meta_json, '$.tipo')), 'bot') NOT IN ('campanha', 'proativo')
-                ))
                 ORDER BY created_at ASC
                 LIMIT %s
                 FOR UPDATE
-            """, (int(os.getenv("ZAPI_LICENSE_MODE", "production").strip().lower() == "trial"),
-                  limit))
+            """, (limit,))
             rows = cur.fetchall() or []
             if not rows:
                 conn.commit()
