@@ -2,9 +2,9 @@
 import logging
 import re
 import unicodedata
-from contextlib import closing
+from contextlib import closing, contextmanager
 
-from database import get_db_connection
+from database import get_db_connection, _telefone_db
 
 
 def normalizar(texto):
@@ -46,7 +46,7 @@ def motivo_bloqueio(numero, texto):
                     WHERE v.telefone = %s AND c.tipo = 'recebida'
                     AND c.created_at >= NOW() - INTERVAL 5 MINUTE
                     ORDER BY c.created_at DESC, c.id DESC LIMIT 100
-                """, (numero,))
+                """, (_telefone_db(numero),))
                 rows = cur.fetchall()
         if menu_externo(texto):
             return "menu_externo"
@@ -86,3 +86,25 @@ def motivo_saida(numero, envio_id, mensagem):
     except Exception:
         logging.exception("Falha na proteção de saída")
         return "anti_loop_verificacao_indisponivel"
+
+
+@contextmanager
+def lock_fallback(numero):
+    """Serializa a verificação e o envio entre workers MySQL."""
+    conn = get_db_connection()
+    if not conn:
+        raise RuntimeError("Banco indisponível para lock anti-loop")
+    nome = "crm:anti-loop:" + str(numero)
+    acquired = False
+    with closing(conn):
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT GET_LOCK(%s, 10) AS acquired", (nome,))
+                acquired = (cur.fetchone() or {}).get("acquired") == 1
+            if not acquired:
+                raise RuntimeError("Lock anti-loop indisponível")
+            yield
+        finally:
+            if acquired:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT RELEASE_LOCK(%s)", (nome,))
