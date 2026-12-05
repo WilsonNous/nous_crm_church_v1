@@ -749,7 +749,7 @@ def _processar_fila_worker():
                 log.info("🛑 Worker DB-Queue finalizado (flag).")
                 return
 
-        itens = _db_claim_batch(BATCH_SIZE)
+        itens = _db_claim_batch(1)
         if not itens:
             time.sleep(POLL_SECONDS)
             continue
@@ -792,7 +792,12 @@ def _processar_fila_worker():
                     continue
 
             # 🛡️ VERIFICAÇÃO ANTI-SPAM ANTES DO ENVIO (com is_reply e is_manual)
-            pode_enviar, motivo = _check_anti_spam_and_sleep(envio_id, numero, meta)
+            try:
+                pode_enviar, motivo = _check_anti_spam_and_sleep(envio_id, numero, meta)
+            except Exception:
+                log.exception("Falha de infraestrutura antes do envio | id=%s", envio_id)
+                _db_reequeue_item(envio_id, datetime.now() + timedelta(minutes=5))
+                continue
             if not pode_enviar:
                 if motivo.startswith("reequeued:"):
                     continue
@@ -914,7 +919,12 @@ def _processar_fila_worker():
 
             # 🛡️ DELAY ALEATÓRIO PÓS-ENVIO (anti-spam com is_reply e is_manual)
             if _anti_spam:
-                delay = _anti_spam.get_next_delay(is_reply=is_reply, is_manual=is_manual)  # ← Passa is_manual
+                try:
+                    delay = _anti_spam.get_next_delay(is_reply=is_reply, is_manual=is_manual)
+                except Exception:
+                    log.exception("Falha ao consultar intervalo apos envio")
+                    time.sleep(60)
+                    continue
                 # Garante que delay esteja dentro dos limites configurados
                 delay = max(MIN_DELAY_SEG, min(MAX_DELAY_SEG, delay))
                 log.debug(f"😴 Delay aplicado: {delay:.1f}s (reply={is_reply}, manual={is_manual})")
