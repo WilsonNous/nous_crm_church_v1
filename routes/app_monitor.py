@@ -91,6 +91,28 @@ def monitor_conversas_visitante(visitante_id):
 # 🆕 NOVAS ROTAS: Métricas WhatsApp para Dashboard
 # ==========================================================
 
+@monitor_bp.route('/api/monitor/anti-loop/<int:visitante_id>', methods=['GET'])
+def monitor_anti_loop(visitante_id):
+    from servicos.anti_loop import menu_externo
+    try:
+        with closing(get_db_connection()) as conn:
+            if not conn:
+                return jsonify(status="error"), 503
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT mensagem FROM conversas
+                    WHERE visitante_id = %s AND tipo = 'recebida'
+                    AND created_at >= NOW() - INTERVAL 5 MINUTE
+                    ORDER BY created_at DESC, id DESC LIMIT 100
+                """, (visitante_id,))
+                suspenso = any(menu_externo(row["mensagem"]) for row in cur.fetchall())
+        return jsonify(status="success", suspenso=suspenso,
+                       modo_licenca=os.getenv("ZAPI_LICENSE_MODE", "production").strip().lower())
+    except Exception:
+        logging.exception("Falha ao consultar anti-loop")
+        return jsonify(status="error"), 503
+
+
 @monitor_bp.route('/api/monitor-status', methods=['GET'])
 def monitor_status():
     """
