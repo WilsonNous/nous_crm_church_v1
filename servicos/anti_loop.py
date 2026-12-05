@@ -49,10 +49,13 @@ def motivo_bloqueio(numero, texto):
                     ORDER BY c.created_at DESC, c.id DESC LIMIT 20
                 """, (numero,))
                 mensagens = [r["mensagem"] for r in cur.fetchall()]
+        # Retira uma ocorrência da mensagem atual para usar a mesma regra testada.
         atual = normalizar(texto)
-        if len(atual) >= 15 and sum(normalizar(m) == atual for m in mensagens) >= 3:
-            return "mensagem_repetida"
-        return None
+        for i, mensagem in enumerate(mensagens):
+            if normalizar(mensagem) == atual:
+                del mensagens[i]
+                break
+        return avaliar(texto, mensagens)
     except Exception:
         logging.exception("Falha na verificação anti-loop")
         return "verificacao_indisponivel"
