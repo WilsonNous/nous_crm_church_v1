@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch, MagicMock
-from servicos.anti_loop import avaliar, menu_externo, motivo_bloqueio, motivo_saida
+from servicos.anti_loop import avaliar, menu_externo, motivo_bloqueio, motivo_saida, lock_fallback
 
 
 class AntiLoopTests(unittest.TestCase):
@@ -37,6 +37,23 @@ class AntiLoopTests(unittest.TestCase):
     def test_banco_indisponivel(self, connect):
         self.assertEqual(motivo_bloqueio("48999999999", "Olá"), "banco_indisponivel")
         self.assertEqual(motivo_saida("5548999999999", 2, "fallback"), "anti_loop_banco_indisponivel")
+
+    @patch("servicos.anti_loop.get_db_connection")
+    def test_lock(self, connect):
+        cur = connect.return_value.cursor.return_value.__enter__.return_value
+        cur.fetchone.return_value = {"acquired": 1}
+        with lock_fallback("5548999999999"):
+            self.assertEqual(cur.execute.call_count, 1)
+        self.assertEqual(cur.execute.call_count, 2)
+        connect.return_value.close.assert_called_once()
+
+    @patch("servicos.anti_loop.get_db_connection")
+    def test_lock_recusado(self, connect):
+        cur = connect.return_value.cursor.return_value.__enter__.return_value
+        cur.fetchone.return_value = {"acquired": 0}
+        with self.assertRaises(RuntimeError):
+            with lock_fallback("5548999999999"):
+                self.fail("Envio não pode ocorrer sem lock")
 
     def test_repeticao(self):
         texto = "Mensagem automática de atendimento"
