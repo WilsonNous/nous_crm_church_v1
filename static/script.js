@@ -437,11 +437,22 @@ async function sendMessagesSequentially(messages, delayMs = 2000) {
         throw new Error(resp.error || "Erro ao enviar mensagem.");
       }
 
-      appendLogToWhatsapp(`✅ Mensagem enviada para ${v.numero}`);
+      if (resp?.queued || resp?.delivery === 'queued') {
+        appendLogToWhatsapp(`⏳ Mensagem enfileirada para ${v.numero} (envio não confirmado)`);
+      } else if (resp?.delivery === 'confirmed') {
+        appendLogToWhatsapp(`✅ Envio aceito pela Z-API para ${v.numero}`);
+      } else {
+        appendLogToWhatsapp(`⚠️ Resultado não confirmado para ${v.numero}`, true);
+        break;
+      }
       await sleep(delayMs);
     } catch (err) {
       appendLogToWhatsapp(`❌ Erro ao enviar para ${v.numero}: ${err.message}`, true);
 
+      if (!err?.status || [401, 403, 423, 500, 502, 503, 504].includes(Number(err.status))) {
+        appendLogToWhatsapp("⏸️ Lote interrompido por bloqueio ou falha operacional.", true);
+        break;
+      }
       if (String(err?.status) === "429" || String(err?.message || "").includes("Capacidade diária")) {
         appendLogToWhatsapp("⏸️ Limite diário alcançado. Encerrando este lote.", true);
         break;

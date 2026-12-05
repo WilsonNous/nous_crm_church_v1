@@ -1,0 +1,28 @@
+name: Queue integration - MySQL
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only-password
+          MYSQL_DATABASE: crm_test
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=12
+    env:
+      CRM_TEST_MYSQL: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt 'PyMySQL[rsa]==1.1.3'
+      - run: python -m compileall -q servicos routes
+      - run: node --check static/script.js
+      - run: python -m unittest discover -s tests -p test_queue_resilience.py -v
