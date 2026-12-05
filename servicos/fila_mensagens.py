@@ -836,6 +836,13 @@ def _processar_fila_worker():
                             if not _db_reequeue_item(envio_id, reagendar):
                                 log.error("Falha ao reagendar após revalidação: envio_id=%s", envio_id)
                             continue
+                    # Última barreira para respostas genéricas repetidas.
+                    if is_reply and tipo_envio == "bot" and "Ainda não tenho uma resposta pronta" in mensagem:
+                        from servicos.anti_loop import motivo_saida
+                        motivo_loop = motivo_saida(numero_envio, envio_id, mensagem)
+                        if motivo_loop:
+                            _db_mark_fail_or_retry(envio_id, tentativas_atual + 1, 0, motivo_loop)
+                            continue
                     try:
                         provider_attempted = True
                         last_res = enviar_mensagem(numero_envio, mensagem_para_envio, imagem_url)
