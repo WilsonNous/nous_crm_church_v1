@@ -825,7 +825,10 @@ def _processar_fila_worker():
             # 📤 Lock distribuído: revalida a cota imediatamente antes da Z-API.
             # Inclui falhas na cota para impedir tentativas ilimitadas no dia.
             try:
-                with (nullcontext() if is_reply else _lock_envio_proativo()):
+                from servicos.anti_loop import lock_fallback
+                fallback = is_reply and tipo_envio == "bot" and "Ainda não tenho uma resposta pronta" in mensagem
+                with (lock_fallback(numero_envio) if fallback else
+                      nullcontext() if is_reply else _lock_envio_proativo()):
                     if not is_reply:
                         _anti_spam._cache_ts = 0  # invalida cache entre workers/processos
                         autorizado, motivo_atual = _anti_spam.can_send_now(
