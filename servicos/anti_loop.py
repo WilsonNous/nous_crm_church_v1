@@ -34,9 +34,10 @@ def avaliar(texto, anteriores):
 
 def motivo_bloqueio(numero, texto):
     try:
-        with closing(get_db_connection()) as conn:
-            if not conn:
-                return "banco_indisponivel"
+        conn = get_db_connection()
+        if not conn:
+            return "banco_indisponivel"
+        with closing(conn):
             with conn.cursor() as cur:
                 # A suspensão é derivada do histórico persistente, sem DDL.
                 cur.execute("""
@@ -66,9 +67,10 @@ def motivo_bloqueio(numero, texto):
 def motivo_saida(numero, envio_id, mensagem):
     """Evita novo fallback quando já existe envio recente ou anterior em curso."""
     try:
-        with closing(get_db_connection()) as conn:
-            if not conn:
-                return "anti_loop_banco_indisponivel"
+        conn = get_db_connection()
+        if not conn:
+            return "anti_loop_banco_indisponivel"
+        with closing(conn):
             with conn.cursor() as cur:
                 cur.execute("""
                     SELECT id FROM fila_envios
