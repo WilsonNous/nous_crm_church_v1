@@ -1,4 +1,5 @@
 import logging
+import os
 from flask import request, jsonify, Response
 from flask_jwt_extended import jwt_required
 
@@ -94,6 +95,8 @@ def register(app):
             # O frontend legado não envia visitante_id. Mantemos compatibilidade,
             # mas devolvemos apenas confirmação de ENFILEIRAMENTO, não de entrega.
             if not visitante_id:
+                if os.getenv('ZAPI_LICENSE_MODE', 'production').strip().lower() == 'trial':
+                    return jsonify({'success': False, 'error': 'Campanhas suspensas durante a licença trial', 'code': 'licenca_trial'}), 423
                 ok, motivo = enfileirar_boas_vindas_com_limite(numero, mensagem, imagem_url)
                 if not ok:
                     if motivo == "duplicado":
