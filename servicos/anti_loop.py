@@ -33,23 +33,25 @@ def avaliar(texto, anteriores):
 
 
 def motivo_bloqueio(numero, texto):
-    if menu_externo(texto):
-        return "menu_externo"
     try:
         with closing(get_db_connection()) as conn:
             if not conn:
                 return "banco_indisponivel"
             with conn.cursor() as cur:
-                # Inclui a mensagem atual, gravada antes da avaliação.
+                # A suspensão é derivada do histórico persistente, sem DDL.
                 cur.execute("""
-                    SELECT c.mensagem FROM conversas c
-                    JOIN visitantes v ON v.id = c.visitante_id
+                    SELECT c.mensagem, c.created_at >= NOW() - INTERVAL 60 SECOND AS recente
+                    FROM conversas c JOIN visitantes v ON v.id = c.visitante_id
                     WHERE v.telefone = %s AND c.tipo = 'recebida'
-                    AND c.created_at >= NOW() - INTERVAL 60 SECOND
-                    ORDER BY c.created_at DESC, c.id DESC LIMIT 20
+                    AND c.created_at >= NOW() - INTERVAL 5 MINUTE
+                    ORDER BY c.created_at DESC, c.id DESC LIMIT 100
                 """, (numero,))
-                mensagens = [r["mensagem"] for r in cur.fetchall()]
-        # Retira uma ocorrência da mensagem atual para usar a mesma regra testada.
+                rows = cur.fetchall()
+        if menu_externo(texto):
+            return "menu_externo"
+        if any(menu_externo(r["mensagem"]) for r in rows):
+            return "suspensao_temporaria"
+        mensagens = [r["mensagem"] for r in rows if r["recente"]]
         atual = normalizar(texto)
         for i, mensagem in enumerate(mensagens):
             if normalizar(mensagem) == atual:
