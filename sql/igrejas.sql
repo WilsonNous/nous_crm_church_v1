@@ -1,0 +1,43 @@
+-- Executar antes do deploy. Reexecução preserva dados editados.
+CREATE TABLE IF NOT EXISTS igrejas (
+ id INT UNSIGNED PRIMARY KEY,
+ nome VARCHAR(150) NOT NULL,
+ cidade VARCHAR(100),
+ estado VARCHAR(100),
+ pais VARCHAR(100) NOT NULL,
+ unidade VARCHAR(100) NOT NULL,
+ endereco VARCHAR(255),
+ pastor_responsavel VARCHAR(150),
+ whatsapp VARCHAR(40),
+ instagram VARCHAR(150),
+ horarios_cultos TEXT,
+ google_maps_url VARCHAR(500),
+ ativo BOOLEAN NOT NULL DEFAULT TRUE,
+ updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ INDEX idx_igrejas_ativo_pais (ativo,pais)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO igrejas (id,nome,cidade,estado,pais,unidade) VALUES
+(1, 'Mais de Cristo Antônio Carlos', 'Antônio Carlos', 'SC', 'Brasil', 'Antônio Carlos'),
+(2, 'Mais de Cristo Araranguá', 'Araranguá', 'SC', 'Brasil', 'Araranguá'),
+(3, 'Mais de Cristo Biguaçu', 'Biguaçu', 'SC', 'Brasil', 'Biguaçu'),
+(4, 'Mais de Cristo Blumenau', 'Blumenau', 'SC', 'Brasil', 'Blumenau'),
+(5, 'Mais de Cristo Canasvieiras', 'Florianópolis', 'SC', 'Brasil', 'Canasvieiras'),
+(6, 'Mais de Cristo Chapecó', 'Chapecó', 'SC', 'Brasil', 'Chapecó'),
+(7, 'Mais de Cristo Garopaba', 'Garopaba', 'SC', 'Brasil', 'Garopaba'),
+(8, 'Mais de Cristo Governador Celso Ramos', 'Governador Celso Ramos', 'SC', 'Brasil', 'Governador Celso Ramos'),
+(9, 'Mais de Cristo Imbituba', 'Imbituba', 'SC', 'Brasil', 'Imbituba'),
+(10, 'Mais de Cristo Joinville', 'Joinville', 'SC', 'Brasil', 'Joinville'),
+(11, 'Mais de Cristo Lages', 'Lages', 'SC', 'Brasil', 'Lages'),
+(12, 'Mais de Cristo Lisboa – São José', 'São José', 'SC', 'Brasil', 'Lisboa – São José'),
+(13, 'Mais de Cristo Palhoça', 'Palhoça', 'SC', 'Brasil', 'Palhoça'),
+(14, 'Mais de Cristo Rio Tavares', 'Florianópolis', 'SC', 'Brasil', 'Rio Tavares'),
+(15, 'Mais de Cristo Santo Amaro da Imperatriz', 'Santo Amaro da Imperatriz', 'SC', 'Brasil', 'Santo Amaro da Imperatriz'),
+(16, 'Mais de Cristo Tijucas', 'Tijucas', 'SC', 'Brasil', 'Tijucas'),
+(17, 'Mais de Cristo Tubarão', 'Tubarão', 'SC', 'Brasil', 'Tubarão'),
+(18, 'Mais de Cristo Vale Verde – Palhoça', 'Palhoça', 'SC', 'Brasil', 'Vale Verde – Palhoça'),
+(19, 'Mais de Cristo Xanxerê', 'Xanxerê', 'SC', 'Brasil', 'Xanxerê'),
+(20, 'Mais de Cristo Sede', NULL, 'SC', 'Brasil', 'Sede'),
+(21, 'Mais de Cristo Madrid', 'Madrid', NULL, 'Espanha', 'Madrid'),
+(22, 'Mais de Cristo Orlando', 'Orlando', NULL, 'Estados Unidos', 'Orlando'),
+(23, 'PIO DI CRISTO MILANO', 'Milano', NULL, 'Itália', 'Milano')
+ON DUPLICATE KEY UPDATE id=igrejas.id;
