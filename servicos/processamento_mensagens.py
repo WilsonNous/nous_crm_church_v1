@@ -83,6 +83,14 @@ def processar_mensagem(numero: str, texto_recebido: str, message_sid: str, acao_
             return {'resposta': 'Recebemos seu complemento de oração. 🙏',
                     'estado_atual': 'PEDIDO_ORACAO', 'proximo_estado': 'FIM'}
 
+    # Diretório informativo, sem alterar a fase do visitante.
+    from servicos.diretorio_igrejas import responder as responder_igrejas
+    resposta_igrejas = responder_igrejas(texto_original)
+    if resposta_igrejas:
+        enviar_mensagem_para_fila(numero_normalizado, resposta_igrejas, meta=_criar_meta(tipo="bot", is_reply_override=True))
+        salvar_conversa(numero_normalizado, resposta_igrejas, tipo="enviada", sid=message_sid, origem=origem)
+        return {"resposta": resposta_igrejas, "estado_atual": estado_atual.name, "proximo_estado": estado_atual.name}
+
     # ========== Palavra-chave de ministério ==========
     resposta_ministerio = detectar_palavra_chave_ministerio(texto_normalizado)
     if resposta_ministerio:
@@ -557,7 +565,7 @@ def processar_mensagem(numero: str, texto_recebido: str, message_sid: str, acao_
         f"Oi, {visitor_name}! 🙏 Ainda não tenho uma resposta pronta para isso, "
         f"mas quero te ajudar!\n\n"
         f"*Você pode:*\n"
-        f"• Digitar *1* a *6* para escolher uma opção do menu\n"
+        f"• Digitar *1* a *7* para escolher uma opção do menu\n"
         f"• Perguntar sobre *horários de culto*, *batismo*, *grupos* ou *nossos pastores*\n"
         f"• Ou falar diretamente com nossa secretaria: *(48) 99828-4104*\n\n"
         f"Como posso te ajudar hoje?"
