@@ -15,12 +15,12 @@ class Diretorio(unittest.TestCase):
         with patch.object(d, "consultar", return_value=self.rows):
             for texto in ("7", "7️⃣", "7.", "outras igrejas"):
                 self.assertIn("Joinville", d.responder(texto))
-                self.assertIn("Milano", d.responder(texto))
+                self.assertIn("MILANO", d.responder(texto))
 
     def test_cidade(self):
         with patch.object(d, "consultar", return_value=self.rows):
             self.assertIn("Joinville", d.responder("Moro em Joinville. Tem alguma Mais de Cristo lá?"))
-            self.assertIn("Milano", d.responder("Milão"))
+            self.assertIn("MILANO", d.responder("Milão"))
             self.assertIn("secretaria", d.responder("endereço da igreja em Joinville"))
 
     def test_opcoes_existentes(self):
