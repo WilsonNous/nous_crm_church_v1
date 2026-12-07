@@ -9,9 +9,10 @@ def normalizar(texto):
     return " ".join(re.findall(r"[a-z0-9]+", normalizar_texto(texto or "")))
 
 def consultar():
-    with closing(get_db_connection()) as conn:
-        if conn is None:
-            raise RuntimeError("Banco indisponível")
+    conn = get_db_connection()
+    if conn is None:
+        raise RuntimeError("Banco indisponível")
+    with closing(conn):
         with conn.cursor() as cur:
             cur.execute("""SELECT nome,cidade,estado,pais,unidade,endereco,
                 pastor_responsavel,whatsapp,instagram,horarios_cultos,google_maps_url
@@ -25,7 +26,7 @@ def responder(texto):
         "unidades mais de cristo", "extensoes mais de cristo"))
     # Evita consultar o banco para opções numéricas e mensagens comuns.
     contexto = bool(re.search(r"\b(igreja|igrejas|unidade|mais de cristo|endereco|cultos|pastor|whatsapp|moro|congregar)\b", t))
-    curto = 0 < len(t.split()) <= 5 and not t.isdigit()
+    curto = 0 < len(t.split()) <= 5 and not t.isdigit() and t not in {"oi","ola","bom dia","boa tarde","boa noite","menu","obrigado","obrigada","amem","paz","outro assunto","pedido de oracao"}
     if not (menu or contexto or curto):
         return None
     try:
@@ -41,6 +42,8 @@ def responder(texto):
         if igreja["unidade"] == "Madrid":
             aliases.add("madri")
         # A palavra sede isolada é ambígua fora do contexto do diretório.
+        if igreja["unidade"] == "Canasvieiras" and not menu and t != "canasvieiras":
+            continue
         if any(a and (t == a or (contexto and re.search(r"\b"+re.escape(a)+r"\b", t))) for a in aliases):
             encontrados.append(igreja)
     if encontrados:
