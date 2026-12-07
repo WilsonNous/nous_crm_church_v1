@@ -42,7 +42,7 @@ def responder(texto):
         if igreja["unidade"] == "Madrid":
             aliases.add("madri")
         # A palavra sede isolada é ambígua fora do contexto do diretório.
-        if igreja["unidade"] == "Canasvieiras" and not menu and t != "canasvieiras":
+        if igreja["unidade"] == "Canasvieiras" and not menu and t not in {"canasvieiras", "mais de cristo canasvieiras"}:
             continue
         if any(a and (t == a or (contexto and re.search(r"\b"+re.escape(a)+r"\b", t))) for a in aliases):
             encontrados.append(igreja)
@@ -62,6 +62,6 @@ def responder(texto):
                 "\n".join("📍 "+n for n in brasil)+"\n\n🌍 *Exterior*\n"+
                 "\n".join("📍 "+n for n in exterior)+
                 "\n\nDigite o nome da unidade que deseja conhecer. 🙏")
-    if contexto and "mais de cristo" in t and re.search(r"\b(em|outra|unidade|moro)\b",t):
+    if contexto and "mais de cristo" in t and "canasvieiras" not in t and re.search(r"\b(em|outra|unidade|moro)\b",t):
         return "Não encontrei essa unidade no nosso diretório. Digite 7 para consultar a lista ou fale com nossa secretaria: (48) 99828-4104."
     return None
