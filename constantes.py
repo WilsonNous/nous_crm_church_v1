@@ -41,7 +41,8 @@ mensagens = {
 3⃣ Gostaria de receber orações.
 4⃣ Queria saber mais sobre os horários dos cultos.
 5⃣ Quero entrar no grupo do WhatsApp da igreja.
-6⃣ Outro assunto.""",
+6⃣ Outro assunto.
+7⃣ Quero conhecer outras igrejas Mais de Cristo.""",
     EstadoVisitante.INTERESSE_DISCIPULADO: f"Que ótimo! Como você já foi batizado, você pode participar do nosso "
                                            f"Discipulado de Novos Membros. Aqui está o link para se inscrever: "
                                            f"{link_discipulado}. Estamos muito felizes com seu interesse em se tornar "

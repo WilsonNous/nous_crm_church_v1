@@ -38,6 +38,7 @@ Como posso te ajudar hoje?
 4️⃣ Quero saber os horários dos cultos  
 5️⃣ Entrar no grupo do WhatsApp  
 6️⃣ Outro assunto  
+7️⃣ Quero conhecer outras igrejas Mais de Cristo  
 
 Estou aqui pra caminhar com você! """
 

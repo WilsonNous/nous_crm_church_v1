@@ -28,3 +28,5 @@ jobs:
       - run: python -m unittest discover -s tests -p test_queue_resilience.py -v
 
       - run: python -m unittest discover -s tests -p test_queue_timezone.py -v
+
+      - run: python -m unittest discover -s tests -p test_diretorio_mysql.py -v
