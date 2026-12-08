@@ -35,12 +35,11 @@ def register(app):
             filtro_c = "" if meses == 0 else f"WHERE c.data_hora >= DATE_SUB(NOW(), INTERVAL {meses} MONTH)"
 
             status_atual = """
-                SELECT s.visitante_id, s.fase_id
-                FROM status s
-                INNER JOIN (
-                    SELECT visitante_id, MAX(id) AS max_id
-                    FROM status GROUP BY visitante_id
-                ) ult ON ult.max_id = s.id
+                SELECT visitante_id, fase_id FROM (
+                    SELECT visitante_id, fase_id,
+                        ROW_NUMBER() OVER (PARTITION BY visitante_id ORDER BY data_atualizacao DESC, id DESC) AS rn
+                    FROM status
+                ) ranked WHERE rn = 1
             """
 
             cursor.execute(f"SELECT COUNT(*) total FROM visitantes v {filtro_v}"); total_i = int(_one(cursor).get('total') or 0)
