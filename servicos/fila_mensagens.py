@@ -791,6 +791,24 @@ def _processar_fila_worker():
                 log.warning(f"⚠️ envio_id={envio_id} número inválido. status={novo_status}")
                 continue
 
+            # Revalidate pending welcomes, including those admitted before migration.
+            if meta.get("origem") in ("boas_vindas_massa", "planejador_boas_vindas") or meta.get("tipo") == "boas_vindas":
+                try:
+                    with closing(get_db_connection()) as conn:
+                        if not conn:
+                            raise ConnectionError("Banco indisponivel")
+                        with conn.cursor() as cur:
+                            elegivel = _boas_vindas_elegivel(cur, numero_envio)
+                            if not elegivel:
+                                cur.execute("UPDATE fila_envios SET status='falha', last_error=%s WHERE id=%s AND status='processando'", ("boas_vindas_inelegivel", envio_id))
+                        conn.commit()
+                    if not elegivel:
+                        continue
+                except Exception:
+                    log.exception("Falha na validacao de boas-vindas")
+                    _db_reequeue_item(envio_id, datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=5))
+                    continue
+
             # 🛡️ VERIFICAÇÃO DE CONSENTIMENTO para envios proativos
             # ✅ BYPASS: Manuais (boas-vindas) NÃO passam por validação de consentimento
             is_reply = meta.get("is_reply", False)
