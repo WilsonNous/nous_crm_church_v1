@@ -53,8 +53,8 @@ def _eligible(conn,limit):
     # REPLACE encadeado em vez de REGEXP_REPLACE para compatibilidade com MySQL legado.
     clean_f="REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(f.numero,'+',''),' ',''),'-',''),'(',''),')','')"
     clean_v="REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(v.telefone,'+',''),' ',''),'-',''),'(',''),')','')"
-    query=f"""SELECT v.id,v.nome,v.telefone FROM visitantes v LEFT JOIN status s ON s.visitante_id=v.id
-        WHERE (s.fase_id IS NULL OR s.fase_id='') AND v.telefone IS NOT NULL AND v.telefone<>''
+    query=f"""SELECT v.id,v.nome,v.telefone FROM visitantes v WHERE v.id_legado IS NULL AND NOT EXISTS (SELECT 1 FROM status s WHERE s.visitante_id=v.id)
+        AND NOT EXISTS (SELECT 1 FROM conversas c WHERE c.visitante_id=v.id) AND v.telefone IS NOT NULL AND v.telefone<>''
         AND NOT EXISTS (SELECT 1 FROM fila_envios f WHERE RIGHT({clean_f},10)=RIGHT({clean_v},10)
         AND f.meta_json LIKE %s AND f.status IN ('pendente','processando','enviado')) ORDER BY v.id ASC LIMIT %s"""
     cur=conn.cursor(); cur.execute(query,('%boas_vindas%',limit)); rows=cur.fetchall() or []; cur.close(); return rows

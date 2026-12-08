@@ -405,6 +405,21 @@ def _db_insert_item(numero_envio: str, mensagem: str, imagem_url: Optional[str],
 
 
 
+def _boas_vindas_elegivel(cur, numero):
+    """Reject ambiguous, recovered or already contacted visitors."""
+    local = _normalizar_para_salvar_no_banco(numero)
+    cur.execute("""
+        SELECT v.id, v.id_legado,
+            EXISTS (SELECT 1 FROM status s WHERE s.visitante_id=v.id) AS tem_status,
+            EXISTS (SELECT 1 FROM conversas c WHERE c.visitante_id=v.id) AS tem_conversa
+        FROM visitantes v
+        WHERE RIGHT(REGEXP_REPLACE(v.telefone, '[^0-9]', ''), 10) = %s
+        FOR UPDATE
+    """, (local[-10:],))
+    rows = cur.fetchall() or []
+    return len(rows) == 1 and rows[0]["id_legado"] is None and not rows[0]["tem_status"] and not rows[0]["tem_conversa"]
+
+
 def enfileirar_boas_vindas_com_limite(numero: str, mensagem: str, imagem_url=None):
     """Reserva vaga para boas-vindas com lock MySQL entre workers.
 
@@ -439,6 +454,9 @@ def enfileirar_boas_vindas_com_limite(numero: str, mensagem: str, imagem_url=Non
             if cur.fetchone():
                 conn.rollback()
                 return False, "duplicado"
+            if not _boas_vindas_elegivel(cur, numero_envio):
+                conn.rollback()
+                return False, "visitante_inelegivel"
             # Capacidade de backlog, independente da cota diária de envio.
             cur.execute("SELECT COUNT(*) AS total FROM fila_envios WHERE status IN ('pendente', 'processando')")
             pendentes = int((cur.fetchone() or {}).get("total") or 0)
@@ -772,6 +790,24 @@ def _processar_fila_worker():
                     _pos_envio_falha_final(meta)
                 log.warning(f"⚠️ envio_id={envio_id} número inválido. status={novo_status}")
                 continue
+
+            # Revalidate pending welcomes, including those admitted before migration.
+            if meta.get("origem") in ("boas_vindas_massa", "planejador_boas_vindas") or meta.get("tipo") == "boas_vindas":
+                try:
+                    with closing(get_db_connection()) as conn:
+                        if not conn:
+                            raise ConnectionError("Banco indisponivel")
+                        with conn.cursor() as cur:
+                            elegivel = _boas_vindas_elegivel(cur, numero_envio)
+                            if not elegivel:
+                                cur.execute("UPDATE fila_envios SET status='falha', last_error=%s WHERE id=%s AND status='processando'", ("boas_vindas_inelegivel", envio_id))
+                        conn.commit()
+                    if not elegivel:
+                        continue
+                except Exception:
+                    log.exception("Falha na validacao de boas-vindas")
+                    _db_reequeue_item(envio_id, datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=5))
+                    continue
 
             # 🛡️ VERIFICAÇÃO DE CONSENTIMENTO para envios proativos
             # ✅ BYPASS: Manuais (boas-vindas) NÃO passam por validação de consentimento
