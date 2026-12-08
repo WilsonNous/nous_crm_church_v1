@@ -130,7 +130,7 @@ def register(app):
     def get_visitantes_fase_null():
         try:
             conn = get_db_connection(); cursor = conn.cursor()
-            cursor.execute("SELECT v.id, v.nome, v.telefone FROM visitantes v LEFT JOIN status s ON v.id=s.visitante_id WHERE s.fase_id IS NULL OR s.fase_id='' ")
+            cursor.execute("SELECT v.id, v.nome, v.telefone FROM visitantes v WHERE v.id_legado IS NULL AND NOT EXISTS (SELECT 1 FROM status s WHERE s.visitante_id=v.id) AND NOT EXISTS (SELECT 1 FROM conversas c WHERE c.visitante_id=v.id)")
             rows = cursor.fetchall(); cursor.close(); conn.close()
             visitantes=[]
             for row in rows:
