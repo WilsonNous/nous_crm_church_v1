@@ -333,6 +333,24 @@ def visitante_existe(telefone):
 # =======================
 # Status / Fases
 # =======================
+def _registrar_fase(cursor, visitante_id, fase_id, origem):
+    """Serialize phase transitions on the parent row; preserve history."""
+    cursor.execute("SELECT id FROM visitantes WHERE id = %s FOR UPDATE", (visitante_id,))
+    if not cursor.fetchone():
+        raise ValueError("Visitante inexistente")
+    cursor.execute("""
+        SELECT fase_id FROM status WHERE visitante_id = %s
+        ORDER BY data_atualizacao DESC, id DESC LIMIT 1 FOR UPDATE
+    """, (visitante_id,))
+    atual = cursor.fetchone()
+    if atual and atual["fase_id"] == fase_id:
+        return
+    cursor.execute("""
+        INSERT INTO status (visitante_id, fase_id, data_atualizacao, origem)
+        VALUES (%s, %s, UTC_TIMESTAMP(), %s)
+    """, (visitante_id, fase_id, origem))
+
+
 def atualizar_status(telefone: str, nova_fase_nome: str, origem="integra+"):
     """
     Atualiza ou insere o status (fase atual) do visitante no MySQL com base na tabela `fases`.
@@ -365,28 +383,7 @@ def atualizar_status(telefone: str, nova_fase_nome: str, origem="integra+"):
                 return False
 
             fase_id = fase_row["id"]
-            data_atualizacao = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-            # 3) Verificar se já existe status
-            cursor.execute("SELECT id, fase_id FROM status WHERE visitante_id = %s LIMIT 1", (visitante_id,))
-            status_existente = cursor.fetchone()
-
-            if status_existente:
-                fase_anterior = status_existente.get("fase_id")
-                cursor.execute("""
-                    UPDATE status 
-                    SET fase_id = %s, data_atualizacao = %s, origem = %s 
-                    WHERE visitante_id = %s
-                """, (fase_id, data_atualizacao, origem, visitante_id))
-                logging.info(
-                    f"🔄 {nome_visitante} ({telefone}) mudou de fase_id={fase_anterior} → {fase_id} ({nova_fase_nome})"
-                )
-            else:
-                cursor.execute("""
-                    INSERT INTO status (visitante_id, fase_id, data_atualizacao, origem) 
-                    VALUES (%s, %s, %s, %s)
-                """, (visitante_id, fase_id, data_atualizacao, origem))
-                logging.info(f"🆕 Status criado para {nome_visitante} ({telefone}) → fase '{nova_fase_nome}'")
+            _registrar_fase(cursor, visitante_id, fase_id, origem)
 
             conn.commit()
             return True
@@ -421,7 +418,10 @@ def obter_estado_atual_do_banco(telefone):
             cursor.execute('''
                 SELECT COALESCE(f.descricao, 'INICIO') AS fase_atual
                 FROM visitantes v
-                LEFT JOIN status s ON v.id = s.visitante_id
+                LEFT JOIN status s ON s.id = (
+                    SELECT s2.id FROM status s2 WHERE s2.visitante_id = v.id
+                    ORDER BY s2.data_atualizacao DESC, s2.id DESC LIMIT 1
+                )
                 LEFT JOIN fases f ON s.fase_id = f.id
                 WHERE v.telefone = %s
                 LIMIT 1
@@ -582,7 +582,7 @@ def obter_conversa_por_visitante(visitante_id: int) -> str:
 # Monitor / Listagens
 # =======================
 def monitorar_status_visitantes():
-    """Retorna o status mais recente de todos os visitantes cadastrados, excluindo fase ID 11 (Importados)."""
+    """Retorna o status mais recente de todos os visitantes cadastrados, excluindo a fase IMPORTADOS."""
     try:
         with closing(get_db_connection()) as conn:
             if not conn:
@@ -597,13 +597,14 @@ def monitorar_status_visitantes():
                 FROM visitantes v
                 LEFT JOIN status s 
                     ON s.id = (
-                        SELECT MAX(s2.id)
+                        SELECT s2.id
                         FROM status s2
                         WHERE s2.visitante_id = v.id
+                        ORDER BY s2.data_atualizacao DESC, s2.id DESC LIMIT 1
                     )
                 LEFT JOIN fases f 
                     ON s.fase_id = f.id
-                WHERE f.id != 11 OR f.id IS NULL
+                WHERE f.descricao <> 'IMPORTADOS' OR f.id IS NULL
                 ORDER BY v.id DESC;
             ''')
             rows = cursor.fetchall() or []
@@ -630,9 +631,12 @@ def visitantes_listar_fases():
                 return []
             cursor = conn.cursor()
             cursor.execute(''' 
-                SELECT v.nome, v.telefone, COALESCE(f.descricao, 'INICIO') AS fase_atual
+                SELECT v.nome, v.telefone, COALESCE(f.descricao, 'SEM FASE') AS fase_atual
                 FROM visitantes v
-                LEFT JOIN status s ON v.id = s.visitante_id
+                LEFT JOIN status s ON s.id = (
+                    SELECT s2.id FROM status s2 WHERE s2.visitante_id = v.id
+                    ORDER BY s2.data_atualizacao DESC, s2.id DESC LIMIT 1
+                )
                 LEFT JOIN fases f ON s.fase_id = f.id
             ''')
             return cursor.fetchall() or []
@@ -662,9 +666,12 @@ def visitantes_monitorar_status():
                 return []
             cursor = conn.cursor()
             cursor.execute('''
-                SELECT v.nome, v.telefone, COALESCE(f.descricao, 'INICIO') AS fase_atual
+                SELECT v.nome, v.telefone, COALESCE(f.descricao, 'SEM FASE') AS fase_atual
                 FROM visitantes v 
-                LEFT JOIN status s ON v.id = s.visitante_id
+                LEFT JOIN status s ON s.id = (
+                    SELECT s2.id FROM status s2 WHERE s2.visitante_id = v.id
+                    ORDER BY s2.data_atualizacao DESC, s2.id DESC LIMIT 1
+                )
                 LEFT JOIN fases f ON s.fase_id = f.id
             ''')
             return cursor.fetchall() or []
@@ -706,7 +713,10 @@ def listar_todos_visitantes():
                     i.data_hora AS interacao_data,
                     i.observacao AS interacao_observacao
                 FROM visitantes v
-                LEFT JOIN status s ON v.id = s.visitante_id
+                LEFT JOIN status s ON s.id = (
+                    SELECT s2.id FROM status s2 WHERE s2.visitante_id = v.id
+                    ORDER BY s2.data_atualizacao DESC, s2.id DESC LIMIT 1
+                )
                 LEFT JOIN fases f ON s.fase_id = f.id
                 LEFT JOIN interacoes i ON v.id = i.visitante_id
                 ORDER BY v.id DESC
@@ -728,8 +738,12 @@ def listar_visitantes_fase_null():
             cursor.execute('''
                 SELECT v.id, v.nome, v.telefone 
                 FROM visitantes v
-                LEFT JOIN status s ON v.id = s.visitante_id
-                WHERE s.fase_id IS NULL
+                LEFT JOIN status s ON s.id = (
+                    SELECT s2.id FROM status s2 WHERE s2.visitante_id = v.id
+                    ORDER BY s2.data_atualizacao DESC, s2.id DESC LIMIT 1
+                )
+                WHERE s.fase_id IS NULL AND v.id_legado IS NULL
+                AND NOT EXISTS (SELECT 1 FROM conversas c WHERE c.visitante_id = v.id)
                 ORDER BY v.id DESC
             ''')
             rows = cursor.fetchall() or []
@@ -1162,7 +1176,7 @@ def marcar_pergunta_como_respondida(pergunta: str):
 def salvar_envio_evento(visitante_id, evento_nome, mensagem, imagem_url=None, status="pendente", origem="integra+"):
     """
     Salva envio e atualiza fase do visitante para EVENTO_ENVIADO.
-    ✅ Corrigido: update/insert robusto na tabela status (sem depender de UNIQUE).
+    Preserva o histórico de fases.
     """
     try:
         with closing(get_db_connection()) as conn:
@@ -1182,20 +1196,7 @@ def salvar_envio_evento(visitante_id, evento_nome, mensagem, imagem_url=None, st
 
             fase_id = int(fase_row["id"])
 
-            # atualizar / inserir status de forma segura
-            cursor.execute("SELECT id FROM status WHERE visitante_id = %s LIMIT 1", (visitante_id,))
-            st = cursor.fetchone()
-            if st and st.get("id"):
-                cursor.execute("""
-                    UPDATE status
-                    SET fase_id=%s, data_atualizacao=NOW(), origem=%s
-                    WHERE visitante_id=%s
-                """, (fase_id, origem, visitante_id))
-            else:
-                cursor.execute("""
-                    INSERT INTO status (visitante_id, fase_id, data_atualizacao, origem)
-                    VALUES (%s, %s, NOW(), %s)
-                """, (visitante_id, fase_id, origem))
+            _registrar_fase(cursor, visitante_id, fase_id, origem)
 
             # registrar envio
             cursor.execute("""
