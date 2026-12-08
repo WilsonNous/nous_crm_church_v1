@@ -405,6 +405,21 @@ def _db_insert_item(numero_envio: str, mensagem: str, imagem_url: Optional[str],
 
 
 
+def _boas_vindas_elegivel(cur, numero):
+    """Reject ambiguous, recovered or already contacted visitors."""
+    local = _normalizar_para_salvar_no_banco(numero)
+    cur.execute("""
+        SELECT v.id, v.id_legado,
+            EXISTS (SELECT 1 FROM status s WHERE s.visitante_id=v.id) AS tem_status,
+            EXISTS (SELECT 1 FROM conversas c WHERE c.visitante_id=v.id) AS tem_conversa
+        FROM visitantes v
+        WHERE RIGHT(REGEXP_REPLACE(v.telefone, '[^0-9]', ''), 10) = %s
+        FOR UPDATE
+    """, (local[-10:],))
+    rows = cur.fetchall() or []
+    return len(rows) == 1 and rows[0]["id_legado"] is None and not rows[0]["tem_status"] and not rows[0]["tem_conversa"]
+
+
 def enfileirar_boas_vindas_com_limite(numero: str, mensagem: str, imagem_url=None):
     """Reserva vaga para boas-vindas com lock MySQL entre workers.
 
@@ -439,6 +454,9 @@ def enfileirar_boas_vindas_com_limite(numero: str, mensagem: str, imagem_url=Non
             if cur.fetchone():
                 conn.rollback()
                 return False, "duplicado"
+            if not _boas_vindas_elegivel(cur, numero_envio):
+                conn.rollback()
+                return False, "visitante_inelegivel"
             # Capacidade de backlog, independente da cota diária de envio.
             cur.execute("SELECT COUNT(*) AS total FROM fila_envios WHERE status IN ('pendente', 'processando')")
             pendentes = int((cur.fetchone() or {}).get("total") or 0)
