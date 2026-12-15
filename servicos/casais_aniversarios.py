@@ -26,6 +26,7 @@ def janela(hoje, periodo):
 def aniversarios(casais, inicio, fim):
     eventos=[]
     for c in casais:
+        if c.get('status') == 'inativo': continue
         for campo,tipo,nome in (
             ("casamento","casamento",c["nome_1"]+" e "+c["nome_2"]),
             ("nascimento_1","pessoal",c["nome_1"]),
