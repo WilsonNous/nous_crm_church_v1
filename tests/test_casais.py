@@ -5,6 +5,7 @@ from routes import casais
 
 class CouplesTest(unittest.TestCase):
     def setUp(self):
+        casais._tentativas.clear()
         self.app=Flask(__name__,template_folder="../templates")
         self.app.secret_key="test-only"
         self.app.register_blueprint(casais.casais_bp)
@@ -28,3 +29,10 @@ class CouplesTest(unittest.TestCase):
             query,params=conn.cursor.return_value.__enter__.return_value.execute.call_args.args
             self.assertIn("ON DUPLICATE KEY UPDATE id=id",query)
             self.assertEqual(params[0],"Pessoa Um")
+
+    def test_rate_limit_and_cache(self):
+        with patch.object(casais, "_LIMITE", 1), patch.object(casais, "get_db_connection") as db:
+            self.assertEqual(self.client.post("/api/public/casais",json={}).status_code,400)
+            self.assertEqual(self.client.post("/api/public/casais",json={}).status_code,429)
+            db.assert_not_called()
+        self.assertEqual(self.client.get("/casais").headers["Cache-Control"],"no-store")
