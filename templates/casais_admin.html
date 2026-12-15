@@ -50,7 +50,10 @@
 </div><strong>CRM Church</strong></div></header>
 <main class="page">
   <nav class="toolbar" aria-label="Navegação do ministério">
-    <a class="btn" href="/app/menu">← Menu</a>
+    {% if session.get("crm_admin_authenticated") %}<a class="btn" href="/app/menu">← Menu</a>{% endif %}
+    <a class="btn" href="/app/casais/notificacoes">Notificações</a>
+    <a class="btn" href="/app/casais/relatorios">Relatórios</a>
+    {% if not session.get("crm_admin_authenticated") %}<form method="post" action="/app/casais/sair"><input type="hidden" name="csrf" value="{{ lider_csrf }}"><button class="btn" type="submit">Sair</button></form>{% endif %}
     <a class="btn primary" href="/casais">Abrir formulário público</a>
     <a class="btn" href="/app/casais">Atualizar</a>
     <a class="btn primary" href="/app/casais/eventos">Gestão de Eventos</a>

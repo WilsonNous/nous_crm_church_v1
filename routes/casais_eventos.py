@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import Blueprint, render_template, request, session, redirect, abort, jsonify, url_for
 from database import get_db_connection
 from routes.casais import _admitir_cadastro
+from servicos.casais_acesso import acesso_casais
 
 bp=Blueprint("casais_eventos",__name__)
 TZ=ZoneInfo("America/Sao_Paulo")
@@ -22,7 +23,7 @@ def headers(response):
     return response
 
 def admin():
-    if not session.get("crm_admin_authenticated"):
+    if not acesso_casais():
         abort(403)
     if request.method=="POST":
         token=session.get("casais_eventos_csrf","")
