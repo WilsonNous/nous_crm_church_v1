@@ -1,1 +1,82 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ministério de Casais | CRM</title><style>body{font:16px system-ui;margin:24px;color:#29252a}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:10px;border-bottom:1px solid #ddd}.scroll{overflow:auto}a{color:#704451}</style></head><body><a href="/app/menu">Voltar ao menu</a><h1>Ministério de Casais</h1><p><a href="/casais">Abrir formulário público</a></p>{% if indisponivel %}<p>Cadastro indisponível. Verifique a migração do banco.</p>{% else %}<p>{{ casais|length }} cadastro(s) exibido(s), ordenados pelo aniversário de casamento.</p><div class="scroll"><table><thead><tr><th>Casal</th><th>Contato</th><th>Aniversário de casamento</th><th>Nascimentos</th><th>Situação</th></tr></thead><tbody>{% for c in casais %}<tr><td>{{ c.nome_1 }} e {{ c.nome_2 }}</td><td>{{ c.telefone_1 }} / {{ c.telefone_2 or '—' }}</td><td>{{ c.casamento.strftime('%d/%m/%Y') }}</td><td>{{ c.nascimento_1 or '—' }} / {{ c.nascimento_2 or '—' }}</td><td>{{ c.status }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Ministério de Casais | CRM Church</title>
+  <style>
+    :root{--bg:#f4f6f9;--text:#171717;--muted:#6b7280;--line:#e5e7eb}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+    header{background:#050505;color:#fff}
+    .head{max-width:1400px;margin:auto;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .brand{display:flex;align-items:center;gap:15px}.brand img{height:55px}
+    .brand h1{margin:0;font-size:24px}.brand p{margin:4px 0 0;color:#bbb;font-size:13px}
+    .page{max-width:1400px;margin:auto;padding:22px}
+    .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid var(--line);border-radius:9px;background:#fff;font-weight:600;color:#171717;text-decoration:none;font-size:14px;min-height:42px}
+    .btn.primary{background:#111;color:#fff;border-color:#111}.btn:hover{box-shadow:0 2px 8px #0002}
+    .btn:focus-visible{outline:3px solid #4466ff;outline-offset:3px}
+    .card{background:#fff;border-radius:14px;padding:20px;box-shadow:0 3px 12px rgba(0,0,0,.06)}
+    .label{font-size:12px;text-transform:uppercase;color:var(--muted);font-weight:700}
+    .value{font-size:30px;font-weight:800;margin-top:5px}
+    .sub{font-size:13px;color:var(--muted);margin:4px 0 0}
+    .section-title{margin:0 0 8px;font-size:20px;border-left:4px solid #111;padding-left:10px}
+    .list-card{margin-top:18px}
+    .scroll{overflow-x:auto;margin-top:18px}
+    table{border-collapse:collapse;width:100%;min-width:730px;font-size:14px}
+    th,td{text-align:left;padding:13px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+    th{background:#111;color:#fff;font-weight:600;white-space:nowrap}
+    tbody tr:hover{background:#f8fafc}
+    .status{display:inline-block;background:#f3f4f6;color:#374151;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:600}
+    .status.pending{background:#fffbeb;color:#92400e}
+    .empty{text-align:center;padding:42px 12px;color:var(--muted)}
+    .empty strong{display:block;color:#171717;font-size:17px;margin-bottom:8px}
+    .note{border-left:4px solid #d97706;background:#fffbeb;padding:14px;border-radius:6px}
+    footer{text-align:center;color:#777;padding:24px;font-size:14px}
+    @media(max-width:600px){.head{padding:16px;align-items:flex-start}.brand img{height:45px}.brand h1{font-size:19px}.head>strong{display:none}.page{padding:14px}.card{padding:16px}.toolbar .btn{flex:1}.brand p{font-size:12px}}
+  </style>
+</head>
+<body>
+<header><div class="head"><div class="brand">
+  <img src="/static/logo_maisdecristo_b2.png" alt="Mais de Cristo">
+  <div><h1>Ministério de Casais</h1><p>Gestão ministerial • Mais de Cristo Canasvieiras</p></div>
+</div><strong>CRM Church</strong></div></header>
+<main class="page">
+  <nav class="toolbar" aria-label="Navegação do ministério">
+    <a class="btn" href="/app/menu">← Menu</a>
+    <a class="btn primary" href="/casais">Abrir formulário público</a>
+    <a class="btn" href="/app/casais">Atualizar</a>
+  </nav>
+  {% if indisponivel %}
+  <div class="note" role="alert">Cadastro temporariamente indisponível. Verifique a migração do banco.</div>
+  {% else %}
+  <section class="card" aria-label="Resumo dos cadastros">
+    <div class="label">Casais exibidos</div>
+    <div class="value">{{ casais|length }}</div>
+    <p class="sub">Lista ordenada pelo aniversário de casamento. Limite de 1.000 registros por consulta.</p>
+  </section>
+  <section class="card list-card">
+    <h2 class="section-title">Cadastro de casais</h2>
+    <p class="sub">Informações de uso interno da liderança autorizada.</p>
+    {% if casais %}
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Casal</th><th scope="col">Contato</th><th scope="col">Aniversário de casamento</th><th scope="col">Nascimentos</th><th scope="col">Situação</th></tr></thead>
+      <tbody>{% for c in casais %}<tr>
+        <td><strong>{{ c.nome_1 }}</strong><br>{{ c.nome_2 }}</td>
+        <td>{{ c.telefone_1 }}<br>{{ c.telefone_2 or '—' }}</td>
+        <td>{{ c.casamento.strftime('%d/%m/%Y') }}</td>
+        <td>{{ c.nascimento_1.strftime('%d/%m/%Y') if c.nascimento_1 else '—' }}<br>{{ c.nascimento_2.strftime('%d/%m/%Y') if c.nascimento_2 else '—' }}</td>
+        <td><span class="status{% if c.status == 'pendente' %} pending{% endif %}">{{ c.status|capitalize }}</span></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <div class="empty"><strong>Nenhum casal cadastrado ainda</strong>Compartilhe o formulário público para iniciar os cadastros.</div>
+    {% endif %}
+  </section>
+  {% endif %}
+</main>
+<footer>© 2026 Nous Tecnologia • CRM Church</footer>
+</body>
+</html>
