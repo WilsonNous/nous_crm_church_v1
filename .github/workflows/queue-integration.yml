@@ -39,3 +39,6 @@ jobs:
       - run: node --check static/casais_publico.js
 
       - run: node --check static/casais_cartoes.js
+
+      - run: python -m unittest discover -s tests -p test_casais_eventos.py -v
+      - run: node --check static/casais_eventos.js

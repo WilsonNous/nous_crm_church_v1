@@ -53,6 +53,8 @@
     <a class="btn" href="/app/menu">← Menu</a>
     <a class="btn primary" href="/casais">Abrir formulário público</a>
     <a class="btn" href="/app/casais">Atualizar</a>
+    <a class="btn primary" href="/app/casais/eventos">Gestão de Eventos</a>
+    {% if not indisponivel %}<a class="btn primary" href="#editor-cartao">Central de Cartões</a>{% endif %}
   </nav>
   {% if indisponivel %}
   <div class="note" role="alert">Cadastro temporariamente indisponível. Verifique a migração do banco.</div>
@@ -79,15 +81,19 @@
     {% endfor %}
     </div>
   </section>
-  <section class="card editor-cartao" id="editor-cartao" hidden>
-    <h2 class="section-title">Cartão comemorativo</h2>
+  <section class="card editor-cartao" id="editor-cartao">
+    <h2 class="section-title">Central de Cartões</h2>
+    <p class="sub">Crie uma arte a qualquer momento, mesmo sem aniversariantes ou casais cadastrados.</p>
+    <label>Selecionar casal ou criar manualmente<select id="cartao-casal"><option value="">Criação manual</option>{% for c in casais %}<option value="{{ c.id }}" data-nome="{{ c.nome_1 }} e {{ c.nome_2 }}" data-nome1="{{ c.nome_1 }}" data-nome2="{{ c.nome_2 }}" data-anos="{{ c.anos_casamento }}" data-bodas="{{ c.bodas or '' }}">{{ c.nome_1 }} e {{ c.nome_2 }}</option>{% endfor %}</select></label>
+    <label>Tipo de comemoração<select id="cartao-tipo"><option value="casamento">Aniversário de casamento</option><option value="pessoal1">Aniversário pessoal — primeiro cônjuge</option><option value="pessoal2">Aniversário pessoal — segundo cônjuge</option><option value="livre">Mensagem livre</option></select></label>
+    <label>Formato da arte<select id="cartao-formato"><option value="1080">Quadrado — 1080 × 1080 (WhatsApp e Instagram)</option><option value="1350">Retrato — 1080 × 1350 (Feed Instagram)</option><option value="1920">Vertical — 1080 × 1920 (Stories e Status)</option></select></label>
     <p class="sub">A fotografia é processada apenas neste navegador. Não é enviada nem armazenada no CRM.</p>
-    <label>Nome(s) para o cartão<input id="cartao-nome" maxlength="120"></label>
-    <label>Mensagem comemorativa<input id="cartao-mensagem" maxlength="100"></label>
+    <label>Nome(s) para o cartão<input id="cartao-nome" maxlength="250"></label>
+    <label>Mensagem comemorativa<input id="cartao-mensagem" maxlength="100" value="Feliz aniversário de casamento!"></label>
     <label>Versículo ou mensagem bíblica<input id="cartao-versiculo" maxlength="180" value="O cordão de três dobras não se rompe com facilidade. — Eclesiastes 4:12"></label>
     <label>Fotografia opcional<input id="cartao-foto" type="file" accept="image/jpeg,image/png,image/webp"></label>
-    <label><input id="cartao-consentimento" type="checkbox"> Confirmo que tenho autorização para usar a foto e compartilhar esta arte.</label>
-    <div class="toolbar"><button class="btn primary" id="cartao-gerar" type="button">Atualizar prévia</button><button class="btn" id="cartao-baixar" type="button" disabled>Salvar PNG</button></div>
+    <label><input id="cartao-consentimento" type="checkbox"> Confirmo que tenho autorização para divulgar os nomes e a fotografia (se utilizada) nos canais escolhidos.</label>
+    <div class="toolbar"><button class="btn primary" id="cartao-gerar" type="button">Gerar / atualizar prévia</button><button class="btn" id="cartao-baixar" type="button" disabled>Salvar PNG</button></div>
     <p id="cartao-erro" role="status" aria-live="polite"></p>
     <canvas id="cartao-canvas" width="1080" height="1080" hidden aria-label="Prévia do cartão comemorativo"></canvas>
   </section>
