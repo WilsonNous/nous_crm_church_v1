@@ -41,6 +41,7 @@
     footer{text-align:center;color:#777;padding:24px;font-size:14px}
     @media(max-width:600px){.head{padding:16px;align-items:flex-start}.brand img{height:45px}.brand h1{font-size:19px}.head>strong{display:none}.page{padding:14px}.card{padding:16px}.toolbar .btn{flex:1}.brand p{font-size:12px}}
       .editor-cartao{margin-top:18px}.editor-cartao label{display:block;margin:12px 0}.editor-cartao input:not([type=checkbox]),.editor-cartao select{display:block;width:100%;max-width:600px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}.editor-cartao canvas{display:block;width:100%;max-width:480px;height:auto;margin:18px auto;border:1px solid var(--line)}.editor-cartao [hidden]{display:none!important}
+  .status.active{background:#ecfdf5;color:#166534}.cad-filtros{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:16px 0}.cad-filtros label{display:grid;gap:5px}.cad-filtros input,.cad-filtros select{padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}.acoes-casal{display:flex;flex-wrap:wrap;gap:5px;min-width:180px}.acoes-casal .btn{font-size:12px;min-height:32px;padding:6px 8px}
   </style>
 </head>
 <body>
@@ -63,7 +64,7 @@
   <div class="note" role="alert">Cadastro temporariamente indisponível. Verifique a migração do banco.</div>
   {% else %}
   <section class="kpis" aria-label="Resumo dos cadastros">
-    <div class="card"><div class="label">Casais cadastrados</div><div class="value">{{ total_casais }}</div><p class="sub">Inclui cadastros pendentes</p></div>
+    <div class="card"><div class="label">Casais cadastrados</div><div class="value">{{ total_casais }}</div><p class="sub">Inclui todos os status</p></div>
     <div class="card"><div class="label">Aniversários de casamento</div><div class="value">{{ total_casamentos }}</div><p class="sub">No período selecionado</p></div>
     <div class="card"><div class="label">Aniversários pessoais</div><div class="value">{{ total_pessoais }}</div><p class="sub">No período selecionado</p></div>
   </section>
@@ -75,7 +76,7 @@
       <a class="btn{% if periodo == chave %} primary{% endif %}" href="/app/casais?periodo={{ chave }}"{% if periodo == chave %} aria-current="page"{% endif %}>{{ rotulo }}</a>
       {% endfor %}
     </nav>
-    <p class="sub">Cadastros pendentes são identificados para conferência. Datas de 29/02 são celebradas em 28/02 nos anos não bissextos.</p>
+    <p class="sub">Cadastros pendentes são identificados para conferência; inativos não aparecem no calendário. Datas de 29/02 são celebradas em 28/02 nos anos não bissextos.</p>
     <div class="eventos">
     {% for e in eventos %}
       <div class="evento"><div class="evento-data">{{ e.data.strftime('%d/%m') }}</div><div class="evento-info"><strong>{{ e.nome }}</strong><p class="sub">{% if e.tipo == 'casamento' %}{{ e.anos }} ano(s) de casamento{% if e.bodas %} • Bodas de {{ e.bodas }}{% endif %}{% else %}Aniversário pessoal • {{ e.anos }} ano(s){% endif %}</p></div><span class="status{% if e.status == 'pendente' %} pending{% endif %}">{{ e.status|capitalize }}</span><button type="button" class="btn gerar-cartao" data-nome="{{ e.nome }}" data-tipo="{{ e.tipo }}" data-anos="{{ e.anos }}" data-bodas="{{ e.bodas or '' }}">Gerar cartão</button></div>
@@ -87,7 +88,7 @@
   <section class="card editor-cartao" id="editor-cartao">
     <h2 class="section-title">Central de Cartões</h2>
     <p class="sub">Crie uma arte a qualquer momento, mesmo sem aniversariantes ou casais cadastrados.</p>
-    <label>Selecionar casal ou criar manualmente<select id="cartao-casal"><option value="">Criação manual</option>{% for c in casais %}<option value="{{ c.id }}" data-nome="{{ c.nome_1 }} e {{ c.nome_2 }}" data-nome1="{{ c.nome_1 }}" data-nome2="{{ c.nome_2 }}" data-anos="{{ c.anos_casamento }}" data-bodas="{{ c.bodas or '' }}">{{ c.nome_1 }} e {{ c.nome_2 }}</option>{% endfor %}</select></label>
+    <label>Selecionar casal ou criar manualmente<select id="cartao-casal"><option value="">Criação manual</option>{% for c in casais_cartao %}<option value="{{ c.id }}" data-nome="{{ c.nome_1 }} e {{ c.nome_2 }}" data-nome1="{{ c.nome_1 }}" data-nome2="{{ c.nome_2 }}" data-anos="{{ c.anos_casamento }}" data-bodas="{{ c.bodas or '' }}">{{ c.nome_1 }} e {{ c.nome_2 }}</option>{% endfor %}</select></label>
     <label>Tipo de comemoração<select id="cartao-tipo"><option value="casamento">Aniversário de casamento</option><option value="pessoal1">Aniversário pessoal — primeiro cônjuge</option><option value="pessoal2">Aniversário pessoal — segundo cônjuge</option><option value="livre">Mensagem livre</option></select></label>
     <label>Formato da arte<select id="cartao-formato"><option value="1080">Quadrado — 1080 × 1080 (WhatsApp e Instagram)</option><option value="1350">Retrato — 1080 × 1350 (Feed Instagram)</option><option value="1920">Vertical — 1080 × 1920 (Stories e Status)</option></select></label>
     <p class="sub">A fotografia é processada apenas neste navegador. Não é enviada nem armazenada no CRM.</p>
@@ -100,22 +101,33 @@
     <p id="cartao-erro" role="status" aria-live="polite"></p>
     <canvas id="cartao-canvas" width="1080" height="1080" hidden aria-label="Prévia do cartão comemorativo"></canvas>
   </section>
-  <section class="card list-card">
+  <section class="card list-card" id="cadastro-casais">
     <h2 class="section-title">Cadastro de casais</h2>
+    <p><span class="status pending">{{ contagens.pendente }} pendentes</span> <span class="status active">{{ contagens.ativo }} ativos</span> <span class="status">{{ contagens.inativo }} inativos</span></p>
+    <form class="cad-filtros" action="/app/casais#cadastro-casais" method="get">
+      <input type="hidden" name="periodo" value="{{ periodo }}">
+      <label>Buscar nome ou telefone<input name="q" value="{{ busca }}" maxlength="120"></label>
+      <label>Situação<select name="situacao">{% for v,l in [('todos','Todos'),('pendente','Pendentes'),('ativo','Ativos'),('inativo','Inativos')] %}<option value="{{ v }}"{% if filtro==v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+      <button class="btn primary">Pesquisar</button><a class="btn" href="/app/casais#cadastro-casais">Limpar</a>
+    </form>
+    <p class="sub">{{ total_filtrados }} resultado(s). Valide os cadastros após conferência; inativar não exclui dados.</p>
     <p class="sub">Informações de uso interno da liderança autorizada. Até 1.000 registros exibidos na lista.</p>
     {% if casais %}
     <div class="scroll"><table>
-      <thead><tr><th scope="col">Casal</th><th scope="col">Contato</th><th scope="col">Aniversário de casamento</th><th scope="col">Nascimentos</th><th scope="col">Situação</th></tr></thead>
+      <thead><tr><th scope="col">Casal</th><th scope="col">Contato</th><th scope="col">Aniversário de casamento</th><th scope="col">Nascimentos</th><th scope="col">Situação</th><th scope="col">Ações</th></tr></thead>
       <tbody>{% for c in casais %}<tr>
         <td><strong>{{ c.nome_1 }}</strong><br>{{ c.nome_2 }}</td>
-        <td>{{ c.telefone_1 }}<br>{{ c.telefone_2 or '—' }}</td>
+        <td>{{ telefone_formatado(c.telefone_1) }}<br>{{ telefone_formatado(c.telefone_2) }}</td>
         <td>{{ c.casamento.strftime('%d/%m/%Y') }}<br><span class="sub">{{ c.anos_casamento }} ano(s) completos{% if c.bodas %} • Bodas de {{ c.bodas }}{% endif %}</span></td>
         <td>{{ c.nascimento_1.strftime('%d/%m/%Y') if c.nascimento_1 else '—' }}<br>{{ c.nascimento_2.strftime('%d/%m/%Y') if c.nascimento_2 else '—' }}</td>
-        <td><span class="status{% if c.status == 'pendente' %} pending{% endif %}">{{ c.status|capitalize }}</span></td>
+        <td><span class="status{% if c.status == 'pendente' %} pending{% elif c.status == 'ativo' %} active{% endif %}">{{ c.status|capitalize }}</span></td>
+        <td><div class="acoes-casal"><a class="btn" href="/app/casais/cadastro/{{ c.id }}">Editar / histórico</a>
+        {% if c.status != 'ativo' %}<form method="post" action="/app/casais/cadastro/{{ c.id }}"><input type="hidden" name="csrf" value="{{ lider_csrf }}"><input type="hidden" name="acao" value="status"><button class="btn" name="status" value="ativo">{{ 'Validar' if c.status=='pendente' else 'Reativar' }}</button></form>{% endif %}
+        {% if c.status != 'inativo' %}{% if c.telefone_1 %}<a class="btn" href="https://wa.me/55{{ c.telefone_1 }}" target="_blank" rel="noopener noreferrer">WhatsApp 1</a>{% endif %}{% if c.telefone_2 %}<a class="btn" href="https://wa.me/55{{ c.telefone_2 }}" target="_blank" rel="noopener noreferrer">WhatsApp 2</a>{% endif %}<button type="button" class="btn gerar-cartao" data-nome="{{ c.nome_1 }} e {{ c.nome_2 }}" data-tipo="casamento" data-anos="{{ c.anos_casamento }}" data-bodas="{{ c.bodas or '' }}">Gerar cartão</button>{% endif %}</div></td>
       </tr>{% endfor %}</tbody>
     </table></div>
     {% else %}
-    <div class="empty"><strong>Nenhum casal cadastrado ainda</strong>Compartilhe o formulário público para iniciar os cadastros.</div>
+    <div class="empty"><strong>Nenhum cadastro encontrado</strong>Altere os filtros ou compartilhe o formulário público.</div>
     {% endif %}
   </section>
   {% endif %}
