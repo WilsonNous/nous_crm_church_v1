@@ -6,7 +6,9 @@ import time
 from collections import deque
 from threading import Lock
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+from servicos.casais_aniversarios import aniversarios, janela, anos_completos, BODAS
 from flask import Blueprint, render_template, request, jsonify
 from database import get_db_connection
 
@@ -122,8 +124,21 @@ def painel():
             with conn.cursor() as cur:
                 cur.execute("""SELECT id,nome_1,nome_2,telefone_1,telefone_2,
                     nascimento_1,nascimento_2,casamento,status
-                    FROM ministerio_casais ORDER BY MONTH(casamento),DAY(casamento),id LIMIT 1000""")
+                    FROM ministerio_casais ORDER BY MONTH(casamento),DAY(casamento),id""")
                 rows=cur.fetchall()
-        return render_template("casais_admin.html",casais=rows)
+        hoje=datetime.now(ZoneInfo("America/Sao_Paulo")).date()
+        periodo=request.args.get("periodo","mes")
+        if periodo not in {"hoje","7dias","mes","proximo"}:
+            periodo="mes"
+        inicio,fim=janela(hoje,periodo)
+        # Calendar uses all records; the directory retains its existing display limit.
+        eventos=aniversarios(rows,inicio,fim)
+        for c in rows:
+            c["anos_casamento"]=anos_completos(c["casamento"],hoje)
+            c["bodas"]=BODAS.get(c["anos_casamento"])
+        return render_template("casais_admin.html",casais=rows[:1000],eventos=eventos,
+            periodo=periodo,inicio=inicio,fim=fim,total_casais=len(rows),
+            total_pessoais=sum(e["tipo"]=="pessoal" for e in eventos),
+            total_casamentos=sum(e["tipo"]=="casamento" for e in eventos))
     except Exception:
         return render_template("casais_admin.html",casais=[],indisponivel=True),503

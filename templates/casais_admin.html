@@ -24,6 +24,10 @@
     .sub{font-size:13px;color:var(--muted);margin:4px 0 0}
     .section-title{margin:0 0 8px;font-size:20px;border-left:4px solid #111;padding-left:10px}
     .list-card{margin-top:18px}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+    .periodos{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+    .eventos{display:grid;gap:8px}.evento{display:flex;gap:16px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0}.evento-data{min-width:66px;text-align:center;font-size:20px;font-weight:700}.evento-info{flex:1;min-width:0;overflow-wrap:anywhere}
+    @media(max-width:600px){.evento{gap:8px;flex-wrap:wrap}}
     .scroll{overflow-x:auto;margin-top:18px}
     table{border-collapse:collapse;width:100%;min-width:730px;font-size:14px}
     th,td{text-align:left;padding:13px 12px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -52,21 +56,38 @@
   {% if indisponivel %}
   <div class="note" role="alert">Cadastro temporariamente indisponível. Verifique a migração do banco.</div>
   {% else %}
-  <section class="card" aria-label="Resumo dos cadastros">
-    <div class="label">Casais exibidos</div>
-    <div class="value">{{ casais|length }}</div>
-    <p class="sub">Lista ordenada pelo aniversário de casamento. Limite de 1.000 registros por consulta.</p>
+  <section class="kpis" aria-label="Resumo dos cadastros">
+    <div class="card"><div class="label">Casais cadastrados</div><div class="value">{{ total_casais }}</div><p class="sub">Inclui cadastros pendentes</p></div>
+    <div class="card"><div class="label">Aniversários de casamento</div><div class="value">{{ total_casamentos }}</div><p class="sub">No período selecionado</p></div>
+    <div class="card"><div class="label">Aniversários pessoais</div><div class="value">{{ total_pessoais }}</div><p class="sub">No período selecionado</p></div>
+  </section>
+  <section class="card list-card">
+    <h2 class="section-title">Central de Aniversariantes e Bodas</h2>
+    <p class="sub">{{ inicio.strftime('%d/%m/%Y') }} a {{ fim.strftime('%d/%m/%Y') }} • Horário de Brasília</p>
+    <nav class="periodos" aria-label="Período dos aniversários">
+      {% for chave,rotulo in [('hoje','Hoje'),('7dias','Próximos 7 dias'),('mes','Este mês'),('proximo','Próximo mês')] %}
+      <a class="btn{% if periodo == chave %} primary{% endif %}" href="/app/casais?periodo={{ chave }}"{% if periodo == chave %} aria-current="page"{% endif %}>{{ rotulo }}</a>
+      {% endfor %}
+    </nav>
+    <p class="sub">Cadastros pendentes são identificados para conferência. Datas de 29/02 são celebradas em 28/02 nos anos não bissextos.</p>
+    <div class="eventos">
+    {% for e in eventos %}
+      <div class="evento"><div class="evento-data">{{ e.data.strftime('%d/%m') }}</div><div class="evento-info"><strong>{{ e.nome }}</strong><p class="sub">{% if e.tipo == 'casamento' %}{{ e.anos }} ano(s) de casamento{% if e.bodas %} • Bodas de {{ e.bodas }}{% endif %}{% else %}Aniversário pessoal • {{ e.anos }} ano(s){% endif %}</p></div><span class="status{% if e.status == 'pendente' %} pending{% endif %}">{{ e.status|capitalize }}</span></div>
+    {% else %}
+      <div class="empty"><strong>Nenhuma comemoração neste período</strong>As datas aparecerão conforme os cadastros forem recebidos.</div>
+    {% endfor %}
+    </div>
   </section>
   <section class="card list-card">
     <h2 class="section-title">Cadastro de casais</h2>
-    <p class="sub">Informações de uso interno da liderança autorizada.</p>
+    <p class="sub">Informações de uso interno da liderança autorizada. Até 1.000 registros exibidos na lista.</p>
     {% if casais %}
     <div class="scroll"><table>
       <thead><tr><th scope="col">Casal</th><th scope="col">Contato</th><th scope="col">Aniversário de casamento</th><th scope="col">Nascimentos</th><th scope="col">Situação</th></tr></thead>
       <tbody>{% for c in casais %}<tr>
         <td><strong>{{ c.nome_1 }}</strong><br>{{ c.nome_2 }}</td>
         <td>{{ c.telefone_1 }}<br>{{ c.telefone_2 or '—' }}</td>
-        <td>{{ c.casamento.strftime('%d/%m/%Y') }}</td>
+        <td>{{ c.casamento.strftime('%d/%m/%Y') }}<br><span class="sub">{{ c.anos_casamento }} ano(s) completos{% if c.bodas %} • Bodas de {{ c.bodas }}{% endif %}</span></td>
         <td>{{ c.nascimento_1.strftime('%d/%m/%Y') if c.nascimento_1 else '—' }}<br>{{ c.nascimento_2.strftime('%d/%m/%Y') if c.nascimento_2 else '—' }}</td>
         <td><span class="status{% if c.status == 'pendente' %} pending{% endif %}">{{ c.status|capitalize }}</span></td>
       </tr>{% endfor %}</tbody>
