@@ -54,6 +54,22 @@ class CouplesTest(unittest.TestCase):
             self.assertEqual(response.headers["Cache-Control"],"no-store")
         self.assertNotIn("Pessoa Um",self.client.get("/casais").get_data(as_text=True))
 
+    def test_card_center_without_couples(self):
+        with self.client.session_transaction() as session:
+            session["crm_admin_authenticated"]=True
+        conn=MagicMock()
+        conn.cursor.return_value.__enter__.return_value.fetchall.return_value=[]
+        with patch.object(casais,"get_db_connection",return_value=conn):
+            response=self.client.get("/app/casais")
+            self.assertEqual(response.status_code,200)
+            html=response.get_data(as_text=True)
+            self.assertIn('id="editor-cartao"',html)
+            self.assertNotIn('id="editor-cartao" hidden',html)
+            self.assertIn("Criação manual",html)
+            for height in (1080,1350,1920):
+                self.assertIn('value="%s"' % height,html)
+        self.assertNotIn('id="editor-cartao"',self.client.get("/casais").get_data(as_text=True))
+
 class AnniversaryTest(unittest.TestCase):
     def test_dates(self):
         from datetime import date
