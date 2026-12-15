@@ -61,6 +61,7 @@ from flask_jwt_extended import verify_jwt_in_request
 _PUBLIC_PATHS = frozenset((
     "/", "/health", "/api/health", "/app/", "/app/login",
     "/api/login", "/cadastro-visitante", "/api/public/visitantes",
+    "/casais", "/casais/cadastro", "/api/public/casais",
     "/api/webhook", "/api/webhook-zapi", "/agendar",
     "/api/espacos/listar", "/api/reservas/nova",
 ))
@@ -105,6 +106,8 @@ except Exception as e:
 app.register_blueprint(menu_bp)
 from routes.cadastro_publico import cadastro_publico_bp
 app.register_blueprint(cadastro_publico_bp)
+from routes.casais import casais_bp
+app.register_blueprint(casais_bp)
 logging.info("✅ Blueprint 'menu_bp' registrado com prefixo /app.")
 
 # --------------------------
