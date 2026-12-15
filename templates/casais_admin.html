@@ -40,6 +40,7 @@
     .note{border-left:4px solid #d97706;background:#fffbeb;padding:14px;border-radius:6px}
     footer{text-align:center;color:#777;padding:24px;font-size:14px}
     @media(max-width:600px){.head{padding:16px;align-items:flex-start}.brand img{height:45px}.brand h1{font-size:19px}.head>strong{display:none}.page{padding:14px}.card{padding:16px}.toolbar .btn{flex:1}.brand p{font-size:12px}}
+      .editor-cartao{margin-top:18px}.editor-cartao label{display:block;margin:12px 0}.editor-cartao input:not([type=checkbox]),.editor-cartao select{display:block;width:100%;max-width:600px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit}.editor-cartao canvas{display:block;width:100%;max-width:480px;height:auto;margin:18px auto;border:1px solid var(--line)}.editor-cartao [hidden]{display:none!important}
   </style>
 </head>
 <body>
@@ -72,11 +73,23 @@
     <p class="sub">Cadastros pendentes são identificados para conferência. Datas de 29/02 são celebradas em 28/02 nos anos não bissextos.</p>
     <div class="eventos">
     {% for e in eventos %}
-      <div class="evento"><div class="evento-data">{{ e.data.strftime('%d/%m') }}</div><div class="evento-info"><strong>{{ e.nome }}</strong><p class="sub">{% if e.tipo == 'casamento' %}{{ e.anos }} ano(s) de casamento{% if e.bodas %} • Bodas de {{ e.bodas }}{% endif %}{% else %}Aniversário pessoal • {{ e.anos }} ano(s){% endif %}</p></div><span class="status{% if e.status == 'pendente' %} pending{% endif %}">{{ e.status|capitalize }}</span></div>
+      <div class="evento"><div class="evento-data">{{ e.data.strftime('%d/%m') }}</div><div class="evento-info"><strong>{{ e.nome }}</strong><p class="sub">{% if e.tipo == 'casamento' %}{{ e.anos }} ano(s) de casamento{% if e.bodas %} • Bodas de {{ e.bodas }}{% endif %}{% else %}Aniversário pessoal • {{ e.anos }} ano(s){% endif %}</p></div><span class="status{% if e.status == 'pendente' %} pending{% endif %}">{{ e.status|capitalize }}</span><button type="button" class="btn gerar-cartao" data-nome="{{ e.nome }}" data-tipo="{{ e.tipo }}" data-anos="{{ e.anos }}" data-bodas="{{ e.bodas or '' }}">Gerar cartão</button></div>
     {% else %}
       <div class="empty"><strong>Nenhuma comemoração neste período</strong>As datas aparecerão conforme os cadastros forem recebidos.</div>
     {% endfor %}
     </div>
+  </section>
+  <section class="card editor-cartao" id="editor-cartao" hidden>
+    <h2 class="section-title">Cartão comemorativo</h2>
+    <p class="sub">A fotografia é processada apenas neste navegador. Não é enviada nem armazenada no CRM.</p>
+    <label>Nome(s) para o cartão<input id="cartao-nome" maxlength="120"></label>
+    <label>Mensagem comemorativa<input id="cartao-mensagem" maxlength="100"></label>
+    <label>Versículo ou mensagem bíblica<input id="cartao-versiculo" maxlength="180" value="O cordão de três dobras não se rompe com facilidade. — Eclesiastes 4:12"></label>
+    <label>Fotografia opcional<input id="cartao-foto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <label><input id="cartao-consentimento" type="checkbox"> Confirmo que tenho autorização para usar a foto e compartilhar esta arte.</label>
+    <div class="toolbar"><button class="btn primary" id="cartao-gerar" type="button">Atualizar prévia</button><button class="btn" id="cartao-baixar" type="button" disabled>Salvar PNG</button></div>
+    <p id="cartao-erro" role="status" aria-live="polite"></p>
+    <canvas id="cartao-canvas" width="1080" height="1080" hidden aria-label="Prévia do cartão comemorativo"></canvas>
   </section>
   <section class="card list-card">
     <h2 class="section-title">Cadastro de casais</h2>
@@ -99,5 +112,6 @@
   {% endif %}
 </main>
 <footer>© 2026 Nous Tecnologia • CRM Church</footer>
+<script src="/static/casais_cartoes.js" defer></script>
 </body>
 </html>
