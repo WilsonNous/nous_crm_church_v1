@@ -2,12 +2,37 @@
 import hashlib
 import logging
 import re
+import time
+from collections import deque
+from threading import Lock
 from contextlib import closing
 from datetime import date
 from flask import Blueprint, render_template, request, jsonify
 from database import get_db_connection
 
 casais_bp = Blueprint("casais", __name__)
+# Bounded, per-worker throttle; no trust in client-supplied forwarding headers.
+_tentativas = deque()
+_trava = Lock()
+_LIMITE = 60
+_JANELA = 60
+
+def _admitir_cadastro():
+    agora = time.monotonic()
+    with _trava:
+        while _tentativas and agora - _tentativas[0] >= _JANELA:
+            _tentativas.popleft()
+        if len(_tentativas) >= _LIMITE:
+            return False
+        _tentativas.append(agora)
+        return True
+
+@casais_bp.after_request
+def proteger_resposta(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
 
 @casais_bp.get("/casais")
 @casais_bp.get("/casais/cadastro")
@@ -16,6 +41,8 @@ def pagina_publica():
 
 @casais_bp.post("/api/public/casais")
 def cadastrar():
+    if not _admitir_cadastro():
+        return jsonify(error="Muitas tentativas. Aguarde um minuto."), 429
     if request.content_length is None or request.content_length > 8000:
         return jsonify(error="Tamanho inválido."), 413
     if not request.is_json:
