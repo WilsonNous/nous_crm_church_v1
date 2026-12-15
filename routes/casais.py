@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 from servicos.casais_aniversarios import aniversarios, janela, anos_completos, BODAS
 from flask import Blueprint, render_template, request, jsonify
 from database import get_db_connection
+from servicos.casais_acesso import acesso_casais
+from routes.casais_lideranca import csrf
 
 casais_bp = Blueprint("casais", __name__)
 # Bounded, per-worker throttle; no trust in client-supplied forwarding headers.
@@ -115,8 +117,8 @@ def cadastrar():
 def painel():
     # The application's existing session guard protects this page.
     from flask import session, redirect
-    if not session.get("crm_admin_authenticated"):
-        return redirect("/app/login")
+    if not acesso_casais():
+        return redirect("/casais/login")
     try:
         with closing(get_db_connection()) as conn:
             if not conn:
@@ -138,7 +140,7 @@ def painel():
             c["bodas"]=BODAS.get(c["anos_casamento"])
         return render_template("casais_admin.html",casais=rows[:1000],eventos=eventos,
             periodo=periodo,inicio=inicio,fim=fim,total_casais=len(rows),
-            total_pessoais=sum(e["tipo"]=="pessoal" for e in eventos),
+            lider_csrf=csrf(), total_pessoais=sum(e["tipo"]=="pessoal" for e in eventos),
             total_casamentos=sum(e["tipo"]=="casamento" for e in eventos))
     except Exception:
-        return render_template("casais_admin.html",casais=[],indisponivel=True),503
+        return render_template("casais_admin.html",casais=[],indisponivel=True,lider_csrf=csrf()),503
