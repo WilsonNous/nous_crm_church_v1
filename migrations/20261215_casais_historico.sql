@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS ministerio_casais_historico (
+ id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ casal_id BIGINT NOT NULL,
+ ator VARCHAR(160) NOT NULL,
+ acao VARCHAR(30) NOT NULL,
+ campos VARCHAR(255) NOT NULL,
+ status_anterior VARCHAR(20) NOT NULL,
+ status_novo VARCHAR(20) NOT NULL,
+ criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ KEY ix_casais_historico (casal_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
