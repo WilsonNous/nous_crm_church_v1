@@ -45,3 +45,5 @@ jobs:
 
       - run: python -m unittest discover -s tests -p test_casais_lideranca.py -v
       - run: node --check static/casais_notificacoes.js
+
+      - run: python -m unittest discover -s tests -p test_casais_gestao.py -v
