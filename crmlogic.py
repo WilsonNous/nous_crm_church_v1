@@ -7,6 +7,7 @@ from datetime import datetime
 from flask import Flask, jsonify, redirect, url_for, request, session
 from flask_cors import CORS
 from menu_routes import menu_bp
+from servicos.casais_acesso import acesso_casais
 
 try:
     from flask_jwt_extended import JWTManager
@@ -62,7 +63,7 @@ _PUBLIC_PATHS = frozenset((
     "/", "/health", "/api/health", "/app/", "/app/login",
     "/api/login", "/cadastro-visitante", "/api/public/visitantes",
     "/casais", "/casais/cadastro", "/api/public/casais",
-    "/casais/eventos", "/api/public/casais/eventos/inscrever",
+    "/casais/eventos", "/api/public/casais/eventos/inscrever", "/casais/login",
     "/api/webhook", "/api/webhook-zapi", "/agendar",
     "/api/espacos/listar", "/api/reservas/nova",
 ))
@@ -73,11 +74,12 @@ def controle_de_acesso():
         return None
     if path in _PUBLIC_PATHS or path.startswith("/api/reservas/listar/"):
         return None
-    if request.method == "POST" and path.startswith("/app/casais/eventos/"):
-        # The event blueprint requires the admin session and CSRF token.
-        if not session.get("crm_admin_authenticated"):
-            return jsonify(error="Acesso não autorizado."), 401
-        return None
+    if path == "/app/casais" or path.startswith("/app/casais/"):
+        if acesso_casais():
+            return None
+        if request.method == "GET":
+            return redirect("/casais/login")
+        return jsonify(error="Acesso não autorizado."), 401
     if request.method == "GET" and (path.startswith("/app/") or path.startswith("/admin/")):
         if session.get("crm_admin_authenticated"):
             return None
@@ -116,6 +118,8 @@ from routes.casais import casais_bp
 app.register_blueprint(casais_bp)
 from routes.casais_eventos import bp as casais_eventos_bp
 app.register_blueprint(casais_eventos_bp)
+from routes.casais_lideranca import bp as casais_lideranca_bp
+app.register_blueprint(casais_lideranca_bp)
 logging.info("✅ Blueprint 'menu_bp' registrado com prefixo /app.")
 
 # --------------------------
