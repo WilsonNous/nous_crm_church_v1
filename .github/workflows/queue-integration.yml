@@ -34,3 +34,6 @@ jobs:
       - run: python -m unittest discover -s tests -p test_status_history.py -v
 
       - run: python -m unittest discover -s tests -p test_estatisticas_mysql.py -v
+
+      - run: python -m unittest discover -s tests -p test_casais.py -v
+      - run: node --check static/casais_publico.js
